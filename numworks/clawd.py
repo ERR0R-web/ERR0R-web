@@ -4,7 +4,9 @@
 # Evite les bugs rouges ! 3 vies.
 # Bonus : bouclier bleu (bugs sans effet 8 s)
 #         sablier cyan (chute ralentie 6 s)
-# OK / EXE : jouer   Retour (Back) : quitter
+#         AK-47 (tir auto sur les bugs 8 s)
+# OK / EXE : jouer, puis pause en jeu
+# Retour (Back) : quitter
 
 from kandinsky import fill_rect, draw_string
 from ion import keydown, KEY_LEFT, KEY_RIGHT, KEY_OK, KEY_EXE, KEY_BACK
@@ -21,7 +23,9 @@ YL = (255, 210, 60)
 WH = (240, 240, 240)
 BL = (70, 130, 255)
 CY = (60, 220, 230)
-SHT, SLT = 8, 6
+GY = (150, 150, 160)
+BR = (150, 90, 40)
+SHT, SLT, GNT = 8, 6, 8
 
 # Clawd, la mascotte : O = orange, K = yeux, . = fond
 BODY = (".OOOOOOOOO.",
@@ -69,6 +73,13 @@ def draw_item(t, x, y):
     fill_rect(x + 8, y + 14, 4, 2, BL)
     fill_rect(x + 9, y + 4, 2, 8, WH)
     fill_rect(x + 6, y + 6, 8, 2, WH)
+  elif t == 5:
+    fill_rect(x, y + 5, 5, 6, BR)
+    fill_rect(x + 4, y + 5, 10, 4, GY)
+    fill_rect(x + 13, y + 6, 7, 2, GY)
+    fill_rect(x + 13, y + 8, 4, 2, BR)
+    fill_rect(x + 8, y + 9, 3, 3, GY)
+    fill_rect(x + 10, y + 11, 3, 3, GY)
   else:
     fill_rect(x + 3, y + 1, 14, 2, CY)
     fill_rect(x + 5, y + 3, 10, 3, CY)
@@ -78,9 +89,9 @@ def draw_item(t, x, y):
 
 
 def bar(x, left, total, col):
-  n = int(150 * left / total) if left > 0 else 0
+  n = int(100 * left / total) if left > 0 else 0
   fill_rect(x, TOP + 1, n, 3, col)
-  fill_rect(x + n, TOP + 1, 150 - n, 3, BG)
+  fill_rect(x + n, TOP + 1, 100 - n, 3, BG)
 
 
 def hud(sc, lv, best):
@@ -89,6 +100,20 @@ def hud(sc, lv, best):
   draw_string("Best " + str(best), 130, 1, OR, BG)
   draw_string("<3" * lv, 316 - 20 * lv, 1, RD, BG)
   fill_rect(0, TOP - 1, W, 1, OR)
+
+
+def pause():
+  t0 = monotonic()
+  fill_rect(90, 85, 140, 50, BK)
+  fill_rect(90, 85, 140, 2, OR)
+  fill_rect(90, 133, 140, 2, OR)
+  draw_string("PAUSE", 135, 92, OR, BK)
+  draw_string("OK : reprendre", 90, 110, WH, BK)
+  ok = wait_start()
+  fill_rect(90, 85, 140, 50, BG)
+  while keydown(KEY_OK) or keydown(KEY_EXE):
+    sleep(0.02)
+  return monotonic() - t0 if ok else -1
 
 
 def wait_start():
@@ -106,22 +131,26 @@ def title():
   fill_rect(0, 0, W, H, BG)
   draw_string("CLAWD CATCH", 105, 18, OR, BG)
   sprite(127, 60, 6, 0, OR)
-  draw_string("Attrape les {} et les *", 45, 120, GR, BG)
-  draw_string("Evite les bugs !", 80, 140, RD, BG)
-  draw_item(3, 40, 162)
-  draw_string("bouclier", 65, 162, BL, BG)
-  draw_item(4, 170, 162)
-  draw_string("ralenti", 195, 162, CY, BG)
-  draw_string("OK pour jouer", 95, 196, WH, BG)
+  draw_string("Attrape les {} et les *", 45, 110, GR, BG)
+  draw_string("Evite les bugs !", 80, 128, RD, BG)
+  draw_item(3, 40, 150)
+  draw_string("bouclier", 65, 150, BL, BG)
+  draw_item(4, 170, 150)
+  draw_string("ralenti", 195, 150, CY, BG)
+  draw_item(5, 40, 172)
+  draw_string("AK-47 : tir auto", 65, 172, GY, BG)
+  draw_string("OK pour jouer", 95, 200, WH, BG)
 
 
 def game(best):
   fill_rect(0, 0, W, H, BG)
   px = (W - PW) // 2
   sc, lv, t, leg, hurt = 0, 3, 0, 0, 0
-  shield, slow = 0, 0
-  items = []
+  shield, slow, gun = 0, 0, 0
+  items, shots = [], []
   hud(sc, lv, best)
+  while keydown(KEY_OK) or keydown(KEY_EXE):
+    sleep(0.02)
   while lv > 0:
     t0 = monotonic()
     t += 1
@@ -135,10 +164,11 @@ def game(best):
     if keydown(KEY_RIGHT):
       nx = min(W - PW, px + 6)
     if nx != px:
+      fill_rect(px, PY - 8, PW, 6, BG)
       if nx > px:
-        fill_rect(px, PY - 4, nx - px, PH + 4, BG)
+        fill_rect(px, PY - 8, nx - px, PH + 8, BG)
       else:
-        fill_rect(nx + PW, PY - 4, px - nx, PH + 4, BG)
+        fill_rect(nx + PW, PY - 8, px - nx, PH + 8, BG)
       px = nx
       if t % 3 == 0:
         leg ^= 1
@@ -151,11 +181,34 @@ def game(best):
         ty = 3
       elif r == 3:
         ty = 4
-      elif r < 16 + min(12, sc // 10):
+      elif r == 4:
+        ty = 5
+      elif r < 17 + min(12, sc // 10):
         ty = 1
       else:
         ty = 0
       items.append([ty, randint(0, W - 20), SPY])
+    # tirs : effacer, avancer, toucher les bugs
+    if gun > t0 and t % 4 == 0:
+      shots.append([px + PW // 2 - 1, PY - 14])
+    alive = []
+    for b in shots:
+      fill_rect(b[0], b[1], 2, 6, BG)
+      b[1] -= 8
+      hit = None
+      for it in items:
+        if it[0] == 1 and it[1] <= b[0] + 2 and b[0] < it[1] + 20 \
+           and it[2] <= b[1] + 6 and b[1] < it[2] + 18:
+          hit = it
+          break
+      if hit:
+        items.remove(hit)
+        fill_rect(hit[1], hit[2], 20, 18, BG)
+        sc += 2
+        hud(sc, lv, max(sc, best))
+      elif b[1] > SPY:
+        alive.append(b)
+    shots = alive
     # chute
     keep = []
     for it in items:
@@ -173,6 +226,8 @@ def game(best):
           shield = t0 + SHT
         elif ty == 4:
           slow = t0 + SLT
+        elif ty == 5:
+          gun = t0 + GNT
         else:
           sc += 5 if ty == 2 else 1
         hud(sc, lv, max(sc, best))
@@ -181,15 +236,27 @@ def game(best):
         draw_item(ty, x, y)
         keep.append(it)
     items = keep
+    for b in shots:
+      fill_rect(b[0], b[1], 2, 6, YL)
     if hurt:
       hurt -= 1
     sprite(px, PY, S, leg, RD if hurt and t % 2 else OR)
     on = shield > t0 and (shield - t0 > 2 or t % 4 < 2)
     fill_rect(px + 2, PY - 4, PW - 4, 2, BL if on else BG)
+    fill_rect(px + 15, PY - 8, 3, 4, GY if gun > t0 else BG)
     bar(4, shield - t0, SHT, BL)
-    bar(166, slow - t0, SLT, CY)
+    bar(110, slow - t0, SLT, CY)
+    bar(216, gun - t0, GNT, GY)
     if keydown(KEY_BACK):
       break
+    if keydown(KEY_OK) or keydown(KEY_EXE):
+      pd = pause()
+      if pd < 0:
+        break
+      shield += pd
+      slow += pd
+      gun += pd
+      continue
     dt = 0.03 - (monotonic() - t0)
     if dt > 0:
       sleep(dt)
