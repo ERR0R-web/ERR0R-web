@@ -1,0 +1,34 @@
+name: NumWorks app (.nwa)
+
+on:
+  push:
+    paths:
+      - "numworks/nwa/**"
+      - ".github/workflows/numworks-nwa.yml"
+  pull_request:
+    paths:
+      - "numworks/nwa/**"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: numworks/nwa
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install ARM toolchain
+        uses: numworks/setup-arm-toolchain@latest
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build
+        run: make build
+      - name: Upload app.nwa
+        uses: actions/upload-artifact@v4
+        with:
+          name: clawd-catch-nwa
+          path: numworks/nwa/output/app.nwa
