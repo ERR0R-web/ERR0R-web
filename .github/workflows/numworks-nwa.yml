@@ -84,3 +84,32 @@ jobs:
         with:
           name: agent-double-nwa
           path: numworks/agent_nwa/output/app.nwa
+
+  # Jeux NumPlay (GPL v3, https://github.com/Mason363/NumPlay), compiles depuis leurs sources
+  numplay:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [g2048, buckshot, blockblast, leveldevil]
+    env:
+      NUMPLAY_COMMIT: 840e8c9567576e5947ce283e7747fa6922c289c9
+    steps:
+      - name: Install ARM toolchain
+        uses: numworks/setup-arm-toolchain@latest
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Fetch NumPlay
+        run: |
+          git init -q numplay
+          git -C numplay fetch -q --depth 1 https://github.com/Mason363/NumPlay "$NUMPLAY_COMMIT"
+          git -C numplay checkout -q FETCH_HEAD
+      - name: Build
+        run: make -C numplay/games/${{ matrix.game }} build check
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: numplay-${{ matrix.game }}-nwa
+          path: numplay/games/${{ matrix.game }}/output/${{ matrix.game }}.nwa
