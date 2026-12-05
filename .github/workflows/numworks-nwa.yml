@@ -4,12 +4,14 @@ on:
   push:
     paths:
       - "numworks/nwa/**"
+      - "numworks/common/**"
       - "numworks/undercover_nwa/**"
       - "numworks/thirdparty/**"
       - ".github/workflows/numworks-nwa.yml"
   pull_request:
     paths:
       - "numworks/nwa/**"
+      - "numworks/common/**"
       - "numworks/undercover_nwa/**"
       - "numworks/thirdparty/**"
   workflow_dispatch:

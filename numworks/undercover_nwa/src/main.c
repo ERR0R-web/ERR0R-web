@@ -16,6 +16,7 @@
 #include <eadk.h>
 #include <setjmp.h>
 #include <stdio.h>
+#include "../../common/splash.h"
 
 const char eadk_app_name[] __attribute__((section(".rodata.eadk_app_name"))) = "Undercover";
 const uint32_t eadk_api_level __attribute__((section(".rodata.eadk_api_level"))) = 0;
@@ -714,7 +715,25 @@ static void partie(void) {
   }
 }
 
+static const char *const TIPS[] = {
+  "Donne un indice ni trop clair ni trop flou.",
+  "Ton mot semble bizarre ? Tu es peut-etre Undercover !",
+  "Mr White : ecoute bien les indices avant de parler.",
+  "Mr White elimine peut gagner en devinant le mot.",
+  "Les Civils gagnent en eliminant tous les imposteurs.",
+  "Menu : Noms sur Perso pour ecrire vos prenoms.",
+  "Victoire de Mr White : +5 points pour lui.",
+  "Si les imposteurs gagnent : +3 points chacun.",
+  "Retour pendant la partie pour quitter.",
+};
+
+static void uc_logo(void) {
+  card(130, 18, 60, 72, SH, AC);
+  big("?", 145, 29, 10, YL);
+}
+
 int main(int argc, char *argv[]) {
+  sp_splash("UNDERCOVER", BG, AC, TIPS, (int)(sizeof(TIPS) / sizeof(TIPS[0])), uc_logo);
   int pts_n = 0;
   n_j = 5;
   n_inf = 1;

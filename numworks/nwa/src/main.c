@@ -11,6 +11,7 @@
  */
 #include <eadk.h>
 #include <stdio.h>
+#include "../../common/splash.h"
 
 const char eadk_app_name[] __attribute__((section(".rodata.eadk_app_name"))) = "Clawd Catch";
 const uint32_t eadk_api_level __attribute__((section(".rodata.eadk_api_level"))) = 0;
@@ -611,9 +612,25 @@ static int game(int best) {
   return sc;
 }
 
+static const char *const TIPS[] = {
+  "Les etoiles valent 5 points !",
+  "5 {} d'affilee : le combo passe a x2.",
+  "Le combo monte jusqu'a x5.",
+  "Le bouclier te protege pendant 8 secondes.",
+  "Le ralenti dure 6 secondes : profites-en !",
+  "Avec l'AK-47, Clawd tire tout seul.",
+  "Un boss arrive a 50 points.",
+  "Battre un boss : +25 points et +1 vie.",
+  "Rater un {} remet le combo a zero.",
+  "OK pendant la partie : pause.",
+};
+
+static void clawd_logo(void) { sprite(127, 30, 6, 0, OR); }
+
 int main(int argc, char *argv[]) {
   int best = 0;
   char buf[24];
+  sp_splash("CLAWD CATCH", BG, OR, TIPS, (int)(sizeof(TIPS) / sizeof(TIPS[0])), clawd_logo);
   while (true) {
     title(best);
     if (!wait_start()) return 0;
