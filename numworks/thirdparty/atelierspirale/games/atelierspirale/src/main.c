@@ -81,6 +81,29 @@ int game_run(void) {
 #if PLATFORM_DEVICE
 #include <eadk.h>
 #include "../../common/numgames_brand.h"
+/* Modifie par ERROR-404 (decembre 2026) : ecran de chargement ajoute ci-dessous,
+ * voir MODIFICATIONS.txt a la racine de ces sources. */
+#include "../../../../../common/splash.h"
+
+static const char *const SP_TIPS[] = {
+  "Pose l'anneau sur une vis vide ou de la meme couleur.",
+  "But : chaque vis pleine d'une seule couleur, ou vide.",
+  "Les numeros graves aident a reconnaitre les couleurs.",
+  "EXE pendant un niveau : annuler un coup.",
+  "Boite a outils : affiche le prochain coup.",
+  "Chaque niveau a une cible de coups a battre.",
+  "Tes niveaux et tes records sont sauvegardes.",
+};
+
+static void sp_logo(void) {
+  static const uint16_t cols[] = {0xF8A6, 0xFE60, 0x2E6C, 0x3B3F};
+  for (int v = 0; v < 3; v++) {
+    int x = 112 + 40 * v;
+    sp_fill(x + 7, 22, 4, 66, 0x9CF3);
+    for (int r = 0; r < 3 - (v == 1); r++) sp_fill(x, 76 - 14 * r, 18, 11, cols[(v + r * 3) % 4]);
+  }
+  sp_fill(100, 88, 120, 5, 0x6B4D);
+}
 const char eadk_app_name[] __attribute__((section(".rodata.eadk_app_name"))) = GAME_TITLE;
 const uint32_t eadk_api_level __attribute__((section(".rodata.eadk_api_level"))) = 0;
 
@@ -89,6 +112,8 @@ int main(int argc, char **argv) {
   (void)argv;
   platform_begin(); /* Home guard and RAM clean-up at the end: games/common/epsilon_app.h */
   numgames_intro(); /* Num Games intro card, brand/BRAND.md */
+  sp_splash("ATELIER SPIRALE", "version ERROR-404", 0x0904, 0xFE60, SP_TIPS,
+            (int)(sizeof(SP_TIPS) / sizeof(SP_TIPS[0])), sp_logo);
   game_run();
   return platform_end();
 }

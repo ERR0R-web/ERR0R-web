@@ -733,7 +733,7 @@ static void uc_logo(void) {
 }
 
 int main(int argc, char *argv[]) {
-  sp_splash("UNDERCOVER", BG, AC, TIPS, (int)(sizeof(TIPS) / sizeof(TIPS[0])), uc_logo);
+  sp_splash("UNDERCOVER", "by ERROR-404", BG, AC, TIPS, (int)(sizeof(TIPS) / sizeof(TIPS[0])), uc_logo);
   int pts_n = 0;
   n_j = 5;
   n_inf = 1;

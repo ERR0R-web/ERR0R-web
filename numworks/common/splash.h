@@ -1,8 +1,8 @@
 /* Ecran de chargement commun aux jeux de error-404 :
  * logo, nom du jeu en gros pixels, une astuce au hasard, barre de chargement
- * et la signature "by error-404". OK / EXE passe directement au jeu.
+ * et une signature ("by ERROR-404"). OK / EXE passe directement au jeu.
  *
- *   sp_splash("CLAWD CATCH", fond, couleur, tips, ntips, dessine_logo);
+ *   sp_splash("CLAWD CATCH", "by ERROR-404", fond, couleur, tips, ntips, dessine_logo);
  */
 #ifndef SPLASH_H
 #define SPLASH_H
@@ -79,7 +79,7 @@ static bool sp_ok(void) {
   return eadk_keyboard_key_down(s, eadk_key_ok) || eadk_keyboard_key_down(s, eadk_key_exe);
 }
 
-static void sp_splash(const char *name, eadk_color_t bg, eadk_color_t accent,
+static void sp_splash(const char *name, const char *sig, eadk_color_t bg, eadk_color_t accent,
                       const char *const *tips, int ntips, void (*logo)(void)) {
   const eadk_color_t gray = 0x9CF3, white = 0xF79E, shade = 0x2945;
   sp_fill(0, 0, SP_W, SP_H, bg);
@@ -89,7 +89,7 @@ static void sp_splash(const char *name, eadk_color_t bg, eadk_color_t accent,
   sp_big(name, 98, s, accent);
   sp_text("ASTUCE", 134, false, accent, bg);
   sp_tip(tips[eadk_random() % (uint32_t)ntips], 150, white, bg);
-  sp_text("by error-404", 222, false, gray, bg);
+  sp_text(sig, 222, false, gray, bg);
   /* la touche qui a lance le jeu est peut-etre encore enfoncee */
   bool held = sp_ok();
   const int bx = 60, by = 200, bw = 200, bh = 8;

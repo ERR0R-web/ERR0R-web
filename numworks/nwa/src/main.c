@@ -630,7 +630,7 @@ static void clawd_logo(void) { sprite(127, 30, 6, 0, OR); }
 int main(int argc, char *argv[]) {
   int best = 0;
   char buf[24];
-  sp_splash("CLAWD CATCH", BG, OR, TIPS, (int)(sizeof(TIPS) / sizeof(TIPS[0])), clawd_logo);
+  sp_splash("CLAWD CATCH", "by ERROR-404", BG, OR, TIPS, (int)(sizeof(TIPS) / sizeof(TIPS[0])), clawd_logo);
   while (true) {
     title(best);
     if (!wait_start()) return 0;
