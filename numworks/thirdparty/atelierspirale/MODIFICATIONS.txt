@@ -1,0 +1,10 @@
+Modifications apportees a Atelier Spirale 1.0.1 (GPL v3, voir COPYING)
+=====================================================================
+
+Le code source de ce dossier est celui publie par NumGames, sans changement.
+
+La version compilee distribuee ici (numworks/dist/atelierspirale.nwa) est construite
+avec l'option -DNUMGAMES_NO_INTRO (voir .github/workflows/numworks-nwa.yml) :
+la carte d'intro "Num Games" affichee au lancement est desactivee, grace a
+l'interrupteur prevu dans games/common/numgames_brand.h. Le jeu lui-meme n'est
+pas modifie.
