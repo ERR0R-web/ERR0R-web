@@ -32,6 +32,30 @@ BL = (70, 130, 255)
 CY = (60, 220, 230)
 GY = (150, 150, 160)
 BR = (150, 90, 40)
+
+# Dessin du terrain : fr/ds pointent vers les fonctions decalees
+# pendant un tremblement d'ecran, sinon vers les fonctions normales
+OX = OY = 0
+fr = fill_rect
+ds = draw_string
+
+
+def frs(x, y, w, h, c):
+  fill_rect(x + OX, y + OY, w, h, c)
+
+
+def dss(t, x, y, c, b):
+  draw_string(t, x + OX, y + OY, c, b)
+
+
+def boom(parts, x, y, n, cols, t0, sp=1):
+  # explosion : n eclats qui partent en gerbe et retombent
+  for i in range(n):
+    if len(parts) >= 40:
+      return
+    parts.append([x, y, randint(-120, 120) * sp, randint(-200, 40) * sp,
+                  t0 + 0.3 + 0.15 * sp + randint(0, 25) / 100,
+                  cols[i % len(cols)], int(x), int(y)])
 SHT, SLT, GNT = 8, 6, 8
 
 # Clawd, la mascotte : O = orange, K = yeux, . = fond
@@ -69,7 +93,7 @@ def pix(rows, x, y, s, cm):
       k = i
       while k < n and row[k] == c:
         k += 1
-      fill_rect(x + i * s, y + j * s, (k - i) * s, s, cm[c])
+      fr(x + i * s, y + j * s, (k - i) * s, s, cm[c])
       i = k
 
 
@@ -93,34 +117,34 @@ def hpbar(hp, mx):
 
 def draw_item(t, x, y):
   if t == 0:
-    draw_string("{}", x, y, GR, BG)
+    ds("{}", x, y, GR, BG)
   elif t == 1:
-    fill_rect(x + 4, y + 4, 12, 10, RD)
-    fill_rect(x, y + 6, 20, 2, RD)
-    fill_rect(x, y + 11, 20, 2, RD)
-    fill_rect(x + 6, y + 6, 2, 2, WH)
-    fill_rect(x + 12, y + 6, 2, 2, WH)
+    fr(x + 4, y + 4, 12, 10, RD)
+    fr(x, y + 6, 20, 2, RD)
+    fr(x, y + 11, 20, 2, RD)
+    fr(x + 6, y + 6, 2, 2, WH)
+    fr(x + 12, y + 6, 2, 2, WH)
   elif t == 2:
-    draw_string("*", x + 5, y, YL, BG)
+    ds("*", x + 5, y, YL, BG)
   elif t == 3:
-    fill_rect(x + 3, y + 2, 14, 9, BL)
-    fill_rect(x + 5, y + 11, 10, 3, BL)
-    fill_rect(x + 8, y + 14, 4, 2, BL)
-    fill_rect(x + 9, y + 4, 2, 8, WH)
-    fill_rect(x + 6, y + 6, 8, 2, WH)
+    fr(x + 3, y + 2, 14, 9, BL)
+    fr(x + 5, y + 11, 10, 3, BL)
+    fr(x + 8, y + 14, 4, 2, BL)
+    fr(x + 9, y + 4, 2, 8, WH)
+    fr(x + 6, y + 6, 8, 2, WH)
   elif t == 5:
-    fill_rect(x, y + 5, 5, 6, BR)
-    fill_rect(x + 4, y + 5, 10, 4, GY)
-    fill_rect(x + 13, y + 6, 7, 2, GY)
-    fill_rect(x + 13, y + 8, 4, 2, BR)
-    fill_rect(x + 8, y + 9, 3, 3, GY)
-    fill_rect(x + 10, y + 11, 3, 3, GY)
+    fr(x, y + 5, 5, 6, BR)
+    fr(x + 4, y + 5, 10, 4, GY)
+    fr(x + 13, y + 6, 7, 2, GY)
+    fr(x + 13, y + 8, 4, 2, BR)
+    fr(x + 8, y + 9, 3, 3, GY)
+    fr(x + 10, y + 11, 3, 3, GY)
   else:
-    fill_rect(x + 3, y + 1, 14, 2, CY)
-    fill_rect(x + 5, y + 3, 10, 3, CY)
-    fill_rect(x + 8, y + 6, 4, 6, CY)
-    fill_rect(x + 5, y + 12, 10, 3, CY)
-    fill_rect(x + 3, y + 15, 14, 2, CY)
+    fr(x + 3, y + 1, 14, 2, CY)
+    fr(x + 5, y + 3, 10, 3, CY)
+    fr(x + 8, y + 6, 4, 6, CY)
+    fr(x + 5, y + 12, 10, 3, CY)
+    fr(x + 3, y + 15, 14, 2, CY)
 
 
 def bar(x, n, col):
@@ -185,6 +209,7 @@ def title(best):
 
 
 def game(best):
+  global fr, ds, OX, OY
   fill_rect(0, 0, W, H, BG)
   fx = (W - PW) / 2
   px = int(fx)
@@ -199,6 +224,9 @@ def game(best):
   bx = bix = bhp = bmax = bdir = 0
   bflash = bdrop = mtxt = 0
   blook = None
+  mstr = ""
+  parts = []
+  shk = 0
   hud(sc, lv, best, 1)
   while keydown(KEY_OK) or keydown(KEY_EXE):
     sleep(0.02)
@@ -214,7 +242,16 @@ def game(best):
     if slow > t0:
       v /= 2
     dy = v * dt
-    redraw = upd = bdirty = False
+    redraw = upd = bdirty = force = False
+    # tremblement d'ecran : decalage aleatoire, puis retour au calme
+    nox, noy = (randint(-3, 3), randint(-2, 2)) if shk > t0 else (0, 0)
+    if nox != OX or noy != OY:
+      OX, OY = nox, noy
+      fr, ds = (frs, dss) if OX or OY else (fill_rect, draw_string)
+      fill_rect(0, TOP + 8, W, H - TOP - 8, BG)
+      if mtxt:
+        msg(mstr)
+      redraw = bdirty = force = True
     # message temporaire
     if mtxt and t0 > mtxt:
       fill_rect(0, 100, W, 18, BG)
@@ -230,7 +267,8 @@ def game(best):
       bdrop = t0 + 1.5
       blook = None
       hpbar(bhp, bmax)
-      msg("BUG BOSS !")
+      mstr = "BUG BOSS !"
+      msg(mstr)
       mtxt = t0 + 1.2
     # deplacement
     d = 0
@@ -242,11 +280,11 @@ def game(best):
       fx = max(0, min(W - PW, fx + d * (260 + min(80, sc)) * dt))
       nx = int(fx)
       if nx != px:
-        fill_rect(px, PY - 8, PW, 6, BG)
+        fr(px, PY - 8, PW, 6, BG)
         if nx > px:
-          fill_rect(px, PY - 8, nx - px, PH + 8, BG)
+          fr(px, PY - 8, nx - px, PH + 8, BG)
         else:
-          fill_rect(nx + PW, PY - 8, px - nx, PH + 8, BG)
+          fr(nx + PW, PY - 8, px - nx, PH + 8, BG)
         px = nx
         redraw = True
         if t0 > legt:
@@ -262,9 +300,9 @@ def game(best):
       nx = int(bx)
       if bix >= 0 and nx != bix:
         if nx > bix:
-          fill_rect(bix, BY, nx - bix, BH, BG)
+          fr(bix, BY, nx - bix, BH, BG)
         else:
-          fill_rect(nx + BW, BY, bix - nx, BH, BG)
+          fr(nx + BW, BY, bix - nx, BH, BG)
       bix = nx
       if t0 >= bdrop:
         bdrop = t0 + max(0.5, 1.3 - 0.1 * bk)
@@ -287,7 +325,7 @@ def game(best):
       shots.append([px + PW // 2 - 1, PY - 14, PY - 14])
     alive = []
     for b in shots:
-      fill_rect(b[0], b[1], 2, 6, BG)
+      fr(b[0], b[1], 2, 6, BG)
       if b[1] < BY + BH:
         bdirty = True
       b[2] -= 300 * dt
@@ -296,21 +334,25 @@ def game(best):
          and bix <= b[0] + 2 and b[0] < bix + BW:
         bhp -= 1
         bflash = t0 + 0.08
+        boom(parts, b[0], BY + BH - 4, 2, (YL,), t0)
         if bhp > 0:
           hpbar(bhp, bmax)
           continue
         # boss vaincu
         boss = False
-        fill_rect(bix, BY, BW, BH, BG)
+        fr(bix, BY, BW, BH, BG)
         fill_rect(0, TOP + 5, W, 3, BG)
         for o in balls:
-          fill_rect(o[0], o[1], 6, 6, BG)
+          fr(o[0], o[1], 6, 6, BG)
         balls = []
         sc += 25
         lv = min(5, lv + 1)
         nb = sc + 100 * bk
         upd = True
-        msg("BOSS VAINCU ! +1 vie")
+        mstr = "BOSS VAINCU ! +1 vie"
+        msg(mstr)
+        boom(parts, bix + 24, BY + 14, 30, (RD, YL, OR, WH), t0, 2.2)
+        shk = t0 + 0.5
         mtxt = t0 + 1.5
         continue
       hit = None
@@ -321,7 +363,8 @@ def game(best):
           break
       if hit:
         items.remove(hit)
-        fill_rect(hit[1], hit[2], 20, 18, BG)
+        fr(hit[1], hit[2], 20, 18, BG)
+        boom(parts, hit[1] + 10, hit[2] + 9, 8, (RD, YL, WH), t0, 1.4)
         sc += 2
         upd = True
       elif b[1] > SPY:
@@ -330,7 +373,7 @@ def game(best):
     # boules de feu du boss
     keep = []
     for o in balls:
-      fill_rect(o[0], o[1], 6, 6, BG)
+      fr(o[0], o[1], 6, 6, BG)
       if o[1] + 6 > PY - 8 and o[0] + 6 > px and o[0] < px + PW:
         redraw = True
       o[2] += min(260, 150 + 15 * bk) * dt
@@ -342,6 +385,10 @@ def game(best):
           hurt = t0 + 0.4
           combo = 0
           upd = True
+          boom(parts, px + 16, PY, 8, (RD, OR, YL), t0, 1.3)
+          shk = t0 + 0.35
+        else:
+          boom(parts, o[0] + 3, PY - 4, 4, (BL, WH), t0)
       elif o[1] + 6 <= H:
         keep.append(o)
     balls = keep
@@ -353,22 +400,25 @@ def game(best):
       it[3] = yf
       ny = int(yf)
       if ny != y:
-        fill_rect(x, y, 20, 18, BG)
+        fr(x, y, 20, 18, BG)
         if y < BY + BH:
           bdirty = True
         if y + 18 > PY - 8 and x + 20 > px and x < px + PW:
           redraw = True
       if ny + 16 > PY and ny < PY + PH and x + 18 > px and x + 2 < px + PW:
         if ny == y:
-          fill_rect(x, y, 20, 18, BG)
+          fr(x, y, 20, 18, BG)
         redraw = upd = True
         if ty == 1:
           if shield > t0:
             sc += 1
+            boom(parts, x + 10, PY - 4, 6, (BL, WH), t0)
           else:
             lv -= 1
             hurt = t0 + 0.4
             combo = 0
+            boom(parts, px + 16, PY, 8, (RD, OR, YL), t0, 1.3)
+            shk = t0 + 0.35
         elif ty == 3:
           shield = t0 + SHT
         elif ty == 4:
@@ -378,8 +428,10 @@ def game(best):
         else:
           combo += 1
           sc += (5 if ty == 2 else 1) * mul(combo)
+          boom(parts, x + 10, PY - 4, 6 if ty == 2 else 3,
+               (YL, WH) if ty == 2 else (GR,), t0)
       elif ny + 18 <= H:
-        if ny != y:
+        if ny != y or force:
           it[2] = ny
           draw_item(ty, x, ny)
         keep.append(it)
@@ -388,13 +440,29 @@ def game(best):
           combo = 0
           upd = True
     items = keep
+    # eclats d'explosion : effacer, avancer (avec gravite)
+    keep = []
+    for q in parts:
+      fr(q[6], q[7], 3, 3, BG)
+      if q[7] > PY - 12:
+        redraw = True
+      if q[7] < BY + BH + 2:
+        bdirty = True
+      if q[4] > t0:
+        q[0] += q[2] * dt
+        q[1] += q[3] * dt
+        q[3] += 400 * dt
+        q[6], q[7] = int(q[0]), int(q[1])
+        if TOP + 8 < q[7] < H - 3:
+          keep.append(q)
+    parts = keep
     if upd:
       hud(sc, lv, max(sc, best), mul(combo))
     for b in shots:
-      fill_rect(b[0], b[1], 2, 6, YL)
+      fr(b[0], b[1], 2, 6, YL)
     for o in balls:
-      fill_rect(o[0], o[1], 6, 6, RD)
-      fill_rect(o[0] + 2, o[1] + 2, 2, 2, YL)
+      fr(o[0], o[1], 6, 6, RD)
+      fr(o[0] + 2, o[1] + 2, 2, 2, YL)
     if boss:
       fl = bflash > t0
       if bdirty or blook != (bix, fl):
@@ -410,9 +478,11 @@ def game(best):
     on = shield > t0 and (shield - t0 > 2 or int(t0 * 8) % 2 == 0)
     g = gun > t0
     if look != (on, g):
-      fill_rect(px + 2, PY - 4, PW - 4, 2, BL if on else BG)
-      fill_rect(px + 15, PY - 8, 3, 4, GY if g else BG)
+      fr(px + 2, PY - 4, PW - 4, 2, BL if on else BG)
+      fr(px + 15, PY - 8, 3, 4, GY if g else BG)
       look = (on, g)
+    for q in parts:
+      fr(q[6], q[7], 3, 3, q[5])
     i = 0
     for end, tot, c in ((shield, SHT, BL), (slow, SLT, CY), (gun, GNT, GY)):
       n = int(100 * (end - t0) / tot) if end > t0 else 0
@@ -432,6 +502,9 @@ def game(best):
       hurt += pd
       nxt += pd
       bdrop += pd
+      shk += pd
+      for q in parts:
+        q[4] += pd
       if mtxt:
         mtxt += pd
       last = monotonic()
@@ -440,6 +513,8 @@ def game(best):
     w = 0.02 - (monotonic() - t0)
     if w > 0:
       sleep(w)
+  OX = OY = 0
+  fr, ds = fill_rect, draw_string
   return sc
 
 

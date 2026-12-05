@@ -35,6 +35,7 @@ const uint32_t eadk_api_level __attribute__((section(".rodata.eadk_api_level")))
 #define BH 28
 #define BY (TOP + 10)
 #define MSGY 110
+#define MAXP 40
 #define FRAME 20
 
 static const eadk_color_t BG = RGB(24, 24, 32);
@@ -76,10 +77,19 @@ enum { T_TOKEN, T_BUG, T_STAR, T_SHIELD, T_SLOW, T_GUN };
 typedef struct { int ty, x, y, yq; } item_t;
 typedef struct { int x, y, yq; } shot_t;
 typedef struct { int x, y, yq; } ball_t;
+/* eclat d'explosion : position et vitesse en 1/256 de pixel */
+typedef struct { int xq, yq, vx, vy, x, y; int32_t end; eadk_color_t col; } part_t;
+
+static part_t parts[MAXP];
+static int np = 0;
 
 static eadk_keyboard_state_t kb;
 
-static void fill(int x, int y, int w, int h, eadk_color_t c) {
+/* fill0/text0 : dessin direct. fill/text : dessin du terrain, decale
+ * de (ox, oy) pendant un tremblement d'ecran */
+static int ox = 0, oy = 0;
+
+static void fill0(int x, int y, int w, int h, eadk_color_t c) {
   if (x < 0) { w += x; x = 0; }
   if (y < 0) { h += y; y = 0; }
   if (x + w > W) w = W - x;
@@ -88,8 +98,14 @@ static void fill(int x, int y, int w, int h, eadk_color_t c) {
   eadk_display_push_rect_uniform((eadk_rect_t){x, y, w, h}, c);
 }
 
-static void text(const char *s, int x, int y, eadk_color_t fg, eadk_color_t bg) {
+static void text0(const char *s, int x, int y, eadk_color_t fg, eadk_color_t bg) {
+  if (x < 0 || y < 0 || x > W - 10 || y > H - 18) return;
   eadk_display_draw_string(s, (eadk_point_t){x, y}, true, fg, bg);
+}
+
+static void fill(int x, int y, int w, int h, eadk_color_t c) { fill0(x + ox, y + oy, w, h, c); }
+static void text(const char *s, int x, int y, eadk_color_t fg, eadk_color_t bg) {
+  text0(s, x + ox, y + oy, fg, bg);
 }
 
 static void scan(void) { kb = eadk_keyboard_scan(); }
@@ -130,18 +146,33 @@ static void boss_draw(int x, bool flash) {
   pix(BOSS, 7, x, BY, 4, "RW.", flash ? white : normal);
 }
 
+/* explosion : n eclats qui partent en gerbe et retombent (sp en dixiemes) */
+static void boom(int x, int y, int n, const eadk_color_t *cols, int nc, int32_t t0, int sp) {
+  for (int i = 0; i < n && np < MAXP; i++) {
+    part_t *q = &parts[np++];
+    q->xq = x * 256;
+    q->yq = y * 256;
+    q->vx = rnd(-120, 120) * sp / 10;
+    q->vy = rnd(-200, 40) * sp / 10;
+    q->x = x;
+    q->y = y;
+    q->end = t0 + 300 + 15 * sp + rnd(0, 250);
+    q->col = cols[i % nc];
+  }
+}
+
 static int mul(int combo) { return 1 + imin(4, combo / 5); }
 
 static void msg(const char *t) {
   int n = 0;
   while (t[n]) n++;
-  text(t, (W - 10 * n) / 2, MSGY, YL, BG);
+  text0(t, (W - 10 * n) / 2, MSGY, YL, BG);
 }
 
 static void hpbar(int hp, int mx) {
   int n = 312 * hp / mx;
-  fill(4, TOP + 5, n, 3, RD);
-  fill(4 + n, TOP + 5, 312 - n, 3, BG);
+  fill0(4, TOP + 5, n, 3, RD);
+  fill0(4 + n, TOP + 5, 312 - n, 3, BG);
 }
 
 static void draw_item(int t, int x, int y) {
@@ -187,29 +218,29 @@ static void draw_item(int t, int x, int y) {
 static void bar(int x, int32_t left, int32_t total, eadk_color_t col) {
   int n = left > 0 ? (int)(100 * left / total) : 0;
   if (n > 100) n = 100;
-  fill(x, TOP + 1, n, 3, col);
-  fill(x + n, TOP + 1, 100 - n, 3, BG);
+  fill0(x, TOP + 1, n, 3, col);
+  fill0(x + n, TOP + 1, 100 - n, 3, BG);
 }
 
 static void hud(int sc, int lv, int best, int m) {
   char buf[24];
-  fill(0, 0, W, TOP - 1, BG);
+  fill0(0, 0, W, TOP - 1, BG);
   snprintf(buf, sizeof(buf), "Score %d", sc);
-  text(buf, 4, 1, WH, BG);
+  text0(buf, 4, 1, WH, BG);
   if (m > 1) {
     snprintf(buf, sizeof(buf), "x%d", m);
-    text(buf, 108, 1, YL, BG);
+    text0(buf, 108, 1, YL, BG);
   }
   snprintf(buf, sizeof(buf), "Best %d", best);
-  text(buf, 140, 1, OR, BG);
+  text0(buf, 140, 1, OR, BG);
   buf[0] = 0;
   for (int i = 0; i < lv && i < 5; i++) {
     buf[2 * i] = '<';
     buf[2 * i + 1] = '3';
     buf[2 * i + 2] = 0;
   }
-  text(buf, 316 - 20 * lv, 1, RD, BG);
-  fill(0, TOP - 1, W, 1, OR);
+  text0(buf, 316 - 20 * lv, 1, RD, BG);
+  fill0(0, TOP - 1, W, 1, OR);
 }
 
 /* Attend OK/EXE (true) ou Retour (false) */
@@ -230,13 +261,13 @@ static void wait_release(void) {
 /* Renvoie la duree de la pause en ms, ou -1 pour quitter */
 static int32_t pause_menu(void) {
   int32_t t0 = now();
-  fill(90, 95, 140, 50, BK);
-  fill(90, 95, 140, 2, OR);
-  fill(90, 143, 140, 2, OR);
-  text("PAUSE", 135, 102, OR, BK);
-  text("OK : reprendre", 90, 120, WH, BK);
+  fill0(90, 95, 140, 50, BK);
+  fill0(90, 95, 140, 2, OR);
+  fill0(90, 143, 140, 2, OR);
+  text0("PAUSE", 135, 102, OR, BK);
+  text0("OK : reprendre", 90, 120, WH, BK);
   bool ok = wait_start();
-  fill(90, 95, 140, 50, BG);
+  fill0(90, 95, 140, 50, BG);
   wait_release();
   return ok ? now() - t0 : -1;
 }
@@ -244,27 +275,27 @@ static int32_t pause_menu(void) {
 static void ctext(const char *t, int y, eadk_color_t fg, eadk_color_t bg) {
   int n = 0;
   while (t[n]) n++;
-  text(t, (W - 10 * n) / 2, y, fg, bg);
+  text0(t, (W - 10 * n) / 2, y, fg, bg);
 }
 
 static void title(int best) {
   char buf[24];
-  fill(0, 0, W, H, BG);
-  text("CLAWD CATCH", 105, 18, OR, BG);
+  fill0(0, 0, W, H, BG);
+  text0("CLAWD CATCH", 105, 18, OR, BG);
   if (best) {
     snprintf(buf, sizeof(buf), "Record : %d", best);
     ctext(buf, 38, YL, BG);
   }
   sprite(127, 60, 6, 0, OR);
-  text("Attrape les {} et les *", 45, 112, GR, BG);
-  text("Evite les bugs et les boss", 30, 132, RD, BG);
+  text0("Attrape les {} et les *", 45, 112, GR, BG);
+  text0("Evite les bugs et les boss", 30, 132, RD, BG);
   draw_item(T_SHIELD, 40, 156);
-  text("bouclier", 65, 156, BL, BG);
+  text0("bouclier", 65, 156, BL, BG);
   draw_item(T_SLOW, 170, 156);
-  text("ralenti", 195, 156, CY, BG);
+  text0("ralenti", 195, 156, CY, BG);
   draw_item(T_GUN, 40, 180);
-  text("AK-47 : tir auto", 65, 180, GY, BG);
-  text("OK pour jouer", 95, 212, WH, BG);
+  text0("AK-47 : tir auto", 65, 180, GY, BG);
+  text0("OK pour jouer", 95, 212, WH, BG);
 }
 
 static int game(int best) {
@@ -279,7 +310,16 @@ static int game(int best) {
   /* boss */
   bool boss = false;
   int nb = 50, bk = 0, bxq = 0, bix = 0, bhp = 0, bmax = 1, bdir = 1;
-  int32_t bflash = 0, bdrop = 0, mtxt = 0;
+  int32_t bflash = 0, bdrop = 0, mtxt = 0, shk = 0;
+  const char *mstr = "";
+  static const eadk_color_t C_BOSS[4] = {RD, YL, OR, WH};
+  static const eadk_color_t C_BUG[3] = {RD, YL, WH};
+  static const eadk_color_t C_HURT[3] = {RD, OR, YL};
+  static const eadk_color_t C_SHIELD[2] = {BL, WH};
+  static const eadk_color_t C_STAR[2] = {YL, WH};
+  static const eadk_color_t C_TOKEN[1] = {GR};
+  static const eadk_color_t C_SPARK[1] = {YL};
+  np = 0;
 
   fill(0, 0, W, H, BG);
   hud(sc, lv, best, 1);
@@ -295,6 +335,15 @@ static int game(int best) {
     scan();
     bool upd = false;
 
+    /* tremblement d'ecran : decalage aleatoire, puis retour au calme */
+    int nox = shk > t0 ? rnd(-3, 3) : 0, noy = shk > t0 ? rnd(-2, 2) : 0;
+    if (nox != ox || noy != oy) {
+      ox = nox;
+      oy = noy;
+      fill0(0, TOP + 8, W, H - TOP - 8, BG);
+      if (mtxt) msg(mstr);
+    }
+
     /* vitesses en pixels par seconde (temps reel) : progressives et plafonnees */
     int v = 110 + 170 * sc / (sc + 150);
     if (slow > t0) v /= 2;
@@ -302,7 +351,7 @@ static int game(int best) {
 
     /* message temporaire */
     if (mtxt && t0 > mtxt) {
-      fill(0, MSGY, W, 18, BG);
+      fill0(0, MSGY, W, 18, BG);
       mtxt = 0;
     }
 
@@ -316,7 +365,8 @@ static int game(int best) {
       bdir = 1;
       bdrop = t0 + 1500;
       hpbar(bhp, bmax);
-      msg("BUG BOSS !");
+      mstr = "BUG BOSS !";
+      msg(mstr);
       mtxt = t0 + 1200;
     }
 
@@ -390,6 +440,7 @@ static int game(int best) {
       if (boss && s.y < BY + BH && s.y + 6 > BY && bix <= s.x + 2 && s.x < bix + BW) {
         bhp--;
         bflash = t0 + 80;
+        boom(s.x, BY + BH - 4, 2, C_SPARK, 1, t0, 10);
         if (bhp > 0) {
           hpbar(bhp, bmax);
           continue;
@@ -397,14 +448,17 @@ static int game(int best) {
         /* boss vaincu */
         boss = false;
         fill(bix, BY, BW, BH, BG);
-        fill(0, TOP + 5, W, 3, BG);
+        fill0(0, TOP + 5, W, 3, BG);
         for (int o = 0; o < nballs; o++) fill(balls[o].x, balls[o].y, 6, 6, BG);
         nballs = 0;
         sc += 25;
         lv = imin(5, lv + 1);
         nb = sc + 100 * bk;
         upd = true;
-        msg("BOSS VAINCU ! +1 vie");
+        mstr = "BOSS VAINCU ! +1 vie";
+        msg(mstr);
+        boom(bix + 24, BY + 14, 30, C_BOSS, 4, t0, 22);
+        shk = t0 + 500;
         mtxt = t0 + 1500;
         continue;
       }
@@ -419,6 +473,7 @@ static int game(int best) {
       }
       if (hit >= 0) {
         fill(items[hit].x, items[hit].y, 20, 18, BG);
+        boom(items[hit].x + 10, items[hit].y + 9, 8, C_BUG, 3, t0, 14);
         items[hit] = items[--ni];
         sc += 2;
         upd = true;
@@ -441,6 +496,10 @@ static int game(int best) {
           hurt = t0 + 400;
           combo = 0;
           upd = true;
+          boom(px + 16, PY, 8, C_HURT, 3, t0, 13);
+          shk = t0 + 350;
+        } else {
+          boom(bl.x + 3, PY - 4, 4, C_SHIELD, 2, t0, 10);
         }
       } else if (bl.y + 6 <= H) {
         balls[keep++] = bl;
@@ -459,14 +518,30 @@ static int game(int best) {
         upd = true;
         switch (it.ty) {
           case T_BUG:
-            if (shield > t0) sc += 1;
-            else { lv--; hurt = t0 + 400; combo = 0; }
+            if (shield > t0) {
+              sc += 1;
+              boom(it.x + 10, PY - 4, 6, C_SHIELD, 2, t0, 10);
+            } else {
+              lv--;
+              hurt = t0 + 400;
+              combo = 0;
+              boom(px + 16, PY, 8, C_HURT, 3, t0, 13);
+              shk = t0 + 350;
+            }
             break;
           case T_SHIELD: shield = t0 + SHT; break;
           case T_SLOW: slow = t0 + SLT; break;
           case T_GUN: gun = t0 + GNT; break;
-          case T_STAR: combo++; sc += 5 * mul(combo); break;
-          default: combo++; sc += mul(combo); break;
+          case T_STAR:
+            combo++;
+            sc += 5 * mul(combo);
+            boom(it.x + 10, PY - 4, 6, C_STAR, 2, t0, 10);
+            break;
+          default:
+            combo++;
+            sc += mul(combo);
+            boom(it.x + 10, PY - 4, 3, C_TOKEN, 1, t0, 10);
+            break;
         }
       } else if (it.y + 18 <= H) {
         draw_item(it.ty, it.x, it.y);
@@ -477,6 +552,21 @@ static int game(int best) {
       }
     }
     ni = keep;
+
+    /* eclats d'explosion : effacer, avancer (avec gravite) */
+    keep = 0;
+    for (int i = 0; i < np; i++) {
+      part_t q = parts[i];
+      fill(q.x, q.y, 3, 3, BG);
+      if (q.end <= t0) continue;
+      q.xq += q.vx * dt * 256 / 1000;
+      q.yq += q.vy * dt * 256 / 1000;
+      q.vy += 400 * dt / 1000;
+      q.x = q.xq >> 8;
+      q.y = q.yq >> 8;
+      if (q.y > TOP + 8 && q.y < H - 3) parts[keep++] = q;
+    }
+    np = keep;
     if (upd) hud(sc, lv, imax(sc, best), mul(combo));
 
     for (int b = 0; b < ns; b++) fill(shots[b].x, shots[b].y, 2, 6, YL);
@@ -489,6 +579,7 @@ static int game(int best) {
     bool on = shield > t0 && (shield - t0 > 2000 || (t0 / 125) % 2 == 0);
     fill(px + 2, PY - 4, PW - 4, 2, on ? BL : BG);
     fill(px + 15, PY - 8, 3, 4, gun > t0 ? GY : BG);
+    for (int i = 0; i < np; i++) fill(parts[i].x, parts[i].y, 3, 3, parts[i].col);
     bar(4, shield - t0, SHT, BL);
     bar(110, slow - t0, SLT, CY);
     bar(216, gun - t0, GNT, GY);
@@ -503,6 +594,8 @@ static int game(int best) {
       hurt += pd;
       nxt += pd;
       bdrop += pd;
+      shk += pd;
+      for (int i = 0; i < np; i++) parts[i].end += pd;
       if (mtxt) mtxt += pd;
       last = now();
       continue;
@@ -510,6 +603,7 @@ static int game(int best) {
     int32_t w = FRAME - (now() - t0);
     if (w > 0) eadk_timing_msleep(w);
   }
+  ox = oy = 0;
   return sc;
 }
 
@@ -523,9 +617,9 @@ int main(int argc, char *argv[]) {
       int old = best;
       int sc = game(best);
       best = imax(best, sc);
-      fill(60, 76, 200, 120, BK);
-      fill(60, 76, 200, 2, OR);
-      fill(60, 194, 200, 2, OR);
+      fill0(60, 76, 200, 120, BK);
+      fill0(60, 76, 200, 2, OR);
+      fill0(60, 194, 200, 2, OR);
       ctext("GAME OVER", 84, RD, BK);
       snprintf(buf, sizeof(buf), "Score : %d", sc);
       ctext(buf, 106, WH, BK);
