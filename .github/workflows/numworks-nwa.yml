@@ -4,11 +4,13 @@ on:
   push:
     paths:
       - "numworks/nwa/**"
+      - "numworks/agent_nwa/**"
       - "numworks/thirdparty/**"
       - ".github/workflows/numworks-nwa.yml"
   pull_request:
     paths:
       - "numworks/nwa/**"
+      - "numworks/agent_nwa/**"
       - "numworks/thirdparty/**"
   workflow_dispatch:
 
@@ -59,3 +61,26 @@ jobs:
         with:
           name: atelierspirale-nwa
           path: numworks/thirdparty/atelierspirale/games/atelierspirale/build/atelierspirale.nwa
+
+  # Agent Double (jeu d'ambiance facon Undercover)
+  agent:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: numworks/agent_nwa
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install ARM toolchain
+        uses: numworks/setup-arm-toolchain@latest
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build
+        run: make build
+      - name: Upload app.nwa
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-double-nwa
+          path: numworks/agent_nwa/output/app.nwa

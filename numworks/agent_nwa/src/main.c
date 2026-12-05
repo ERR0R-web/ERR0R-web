@@ -1,0 +1,580 @@
+/* Agent Double - jeu d'ambiance pour NumWorks (.nwa), 3 a 12 joueurs
+ *
+ * Les Civils recoivent tous le meme mot. Les Infiltres recoivent un mot
+ * proche, sans savoir qu'ils sont infiltres. Les Fantomes n'ont pas de mot
+ * et doivent bluffer. Chacun donne un indice, puis on vote pour eliminer
+ * un joueur.
+ * - Civils : gagnent quand tous les Infiltres et Fantomes sont elimines
+ * - Infiltres et Fantomes : gagnent s'il ne reste plus qu'un Civil
+ * - Fantome elimine : il peut deviner le mot des Civils et gagner seul
+ *
+ * Fleches : choisir   OK / EXE : valider   Retour : retour / quitter
+ */
+#include <eadk.h>
+#include <setjmp.h>
+#include <stdio.h>
+
+const char eadk_app_name[] __attribute__((section(".rodata.eadk_app_name"))) = "Agent Double";
+const uint32_t eadk_api_level __attribute__((section(".rodata.eadk_api_level"))) = 0;
+
+#define RGB(r, g, b) ((eadk_color_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
+#define W 320
+#define H 240
+#define MAXJ 12
+
+static const eadk_color_t BG = RGB(14, 14, 26);
+static const eadk_color_t PA = RGB(32, 32, 54);
+static const eadk_color_t AC = RGB(160, 100, 255);
+static const eadk_color_t SH = RGB(70, 40, 130);
+static const eadk_color_t CY = RGB(60, 220, 230);
+static const eadk_color_t GR = RGB(90, 220, 120);
+static const eadk_color_t RD = RGB(240, 70, 90);
+static const eadk_color_t WH = RGB(240, 240, 240);
+static const eadk_color_t GY = RGB(120, 120, 145);
+static const eadk_color_t YL = RGB(255, 210, 60);
+
+/* Paires de mots : on tire au hasard lequel est celui des Civils */
+static const char *const MOTS[][2] = {
+  {"Chat", "Chien"}, {"Lion", "Tigre"}, {"Requin", "Dauphin"}, {"Abeille", "Guepe"},
+  {"Papillon", "Libellule"}, {"Serpent", "Lezard"}, {"Cheval", "Ane"}, {"Vache", "Chevre"},
+  {"Loup", "Renard"}, {"Hibou", "Corbeau"}, {"Pingouin", "Phoque"}, {"Souris", "Hamster"},
+  {"Pizza", "Burger"}, {"Crepe", "Gaufre"}, {"Chocolat", "Caramel"}, {"Ketchup", "Mayonnaise"},
+  {"Pates", "Riz"}, {"Frites", "Chips"}, {"Glace", "Sorbet"}, {"Cafe", "The"},
+  {"Pomme", "Poire"}, {"Fraise", "Cerise"}, {"Citron", "Orange"}, {"Banane", "Mangue"},
+  {"Carotte", "Radis"}, {"Fromage", "Beurre"}, {"Pain", "Brioche"},
+  {"Croissant", "Pain au chocolat"}, {"Limonade", "Jus d'orange"}, {"Soupe", "Salade"},
+  {"Bonbon", "Chewing-gum"}, {"Plage", "Piscine"}, {"Mer", "Lac"}, {"Montagne", "Colline"},
+  {"Foret", "Jungle"}, {"Desert", "Savane"}, {"Hotel", "Camping"}, {"Chateau", "Palais"},
+  {"Ecole", "College"}, {"Cinema", "Theatre"}, {"Musee", "Bibliotheque"},
+  {"Hopital", "Pharmacie"}, {"Avion", "Helicoptere"}, {"Train", "Metro"}, {"Bus", "Tramway"},
+  {"Velo", "Trottinette"}, {"Bateau", "Sous-marin"}, {"Fusee", "Satellite"},
+  {"Voiture", "Camion"}, {"Guitare", "Violon"}, {"Piano", "Batterie"},
+  {"Chanteur", "Rappeur"}, {"Danse", "Gym"}, {"Football", "Rugby"}, {"Tennis", "Ping-pong"},
+  {"Basket", "Handball"}, {"Ski", "Snowboard"}, {"Natation", "Plongee"}, {"Boxe", "Judo"},
+  {"Echecs", "Dames"}, {"Cartes", "Des"}, {"Lego", "Puzzle"}, {"Toboggan", "Balancoire"},
+  {"Medecin", "Infirmier"}, {"Policier", "Pompier"}, {"Professeur", "Directeur"},
+  {"Roi", "Prince"}, {"Pirate", "Viking"}, {"Vampire", "Zombie"}, {"Sorciere", "Fee"},
+  {"Dragon", "Dinosaure"}, {"Robot", "Cyborg"}, {"Astronaute", "Pilote"}, {"Soleil", "Lune"},
+  {"Pluie", "Orage"}, {"Neige", "Grele"}, {"Arc-en-ciel", "Aurore"}, {"Noel", "Paques"},
+  {"Mariage", "Anniversaire"}, {"Vacances", "Week-end"}, {"Telephone", "Tablette"},
+  {"Ordinateur", "Console"}, {"Livre", "Magazine"}, {"Stylo", "Crayon"},
+  {"Montre", "Bracelet"}, {"Lunettes", "Lentilles"}, {"Lit", "Canape"},
+  {"Coussin", "Oreiller"}, {"Douche", "Baignoire"}, {"Savon", "Shampoing"},
+  {"Casquette", "Chapeau"}, {"Echarpe", "Cravate"}, {"Botte", "Sandale"}, {"Short", "Jupe"},
+  {"Fourchette", "Cuillere"}, {"Four", "Micro-ondes"}, {"Rose", "Tulipe"},
+  {"Sapin", "Palmier"}, {"Photo", "Selfie"}, {"Momie", "Squelette"}, {"Tresor", "Coffre"},
+  {"Bougie", "Lampe"},
+};
+#define NMOTS ((int)(sizeof(MOTS) / sizeof(MOTS[0])))
+
+/* Police en gros pixels (3 x 5) pour les titres */
+static const char FC[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?-'";
+static const char *const FG[] = {
+  ".#.#.#####.##.#", "##.#.###.#.###.", ".###..#..#...##", "##.#.##.##.###.",
+  "####..##.#..###", "####..##.#..#..", ".###..#.##.#.##", "#.##.#####.##.#",
+  "###.#..#..#.###", "..#..#..##.#.#.", "#.##.###.#.##.#", "#..#..#..#..###",
+  "#.########.##.#", "##.#.##.##.##.#", ".#.#.##.##.#.#.", "##.#.###.#..#..",
+  ".#.#.##.###..##", "##.#.###.#.##.#", ".###...#...###.", "###.#..#..#..#.",
+  "#.##.##.##.####", "#.##.##.##.#.#.", "#.##.########.#", "#.##.#.#.#.##.#",
+  "#.##.#.#..#..#.", "###..#.#.#..###", "####.##.##.####", ".#.##..#..#.###",
+  "##...#.#.#..###", "##...#.#...###.", "#.##.####..#..#", "####..##...###.",
+  ".###..####.####", "###..#.#..#..#.", "####.#####.####", "####.####..###.",
+  ".#..#..#.....#.", "##...#.#.....#.", "......###......", ".#..#..........",
+};
+
+enum { CIV, INF, FAN };
+static const char *const NOMS[] = {"Civil", "Infiltre", "Fantome"};
+static const char *const NOMS_MAJ[] = {"CIVIL", "INFILTRE", "FANTOME"};
+static const eadk_color_t *const COUL[] = {&GR, &RD, &CY};
+#define COL(r) (*COUL[r])
+
+static jmp_buf quit_jb;
+
+/* ---------- dessin ---------- */
+
+static void fill(int x, int y, int w, int h, eadk_color_t c) {
+  if (x < 0) { w += x; x = 0; }
+  if (y < 0) { h += y; y = 0; }
+  if (x + w > W) w = W - x;
+  if (y + h > H) h = H - y;
+  if (w <= 0 || h <= 0) return;
+  eadk_display_push_rect_uniform((eadk_rect_t){x, y, w, h}, c);
+}
+
+static int slen(const char *s) {
+  int n = 0;
+  while (s[n]) n++;
+  return n;
+}
+
+static void text(const char *s, int x, int y, eadk_color_t fg, eadk_color_t bg) {
+  eadk_display_draw_string(s, (eadk_point_t){x, y}, true, fg, bg);
+}
+
+static void ct(const char *s, int y, eadk_color_t fg, eadk_color_t bg) {
+  text(s, (W - 10 * slen(s)) / 2, y, fg, bg);
+}
+
+/* motif 3 x 5 d'un caractere (15 cases), ou NULL */
+static const char *glyph(char ch) {
+  for (int i = 0; FC[i]; i++) {
+    if (FC[i] == ch) return FG[i];
+  }
+  return NULL;
+}
+
+static bool on(const char *g, int k) { return g[k] == '#'; }
+
+static void big(const char *t, int x, int y, int s, eadk_color_t c) {
+  for (; *t; t++) {
+    const char *g = glyph(*t);
+    if (g) {
+      for (int j = 0; j < 5; j++) {
+        int i = 0;
+        while (i < 3) {
+          if (on(g, j * 3 + i)) {
+            int k = i;
+            while (k < 3 && on(g, j * 3 + k)) k++;
+            fill(x + i * s, y + j * s, (k - i) * s, s, c);
+            i = k;
+          } else {
+            i++;
+          }
+        }
+      }
+    }
+    x += 4 * s;
+  }
+}
+
+static void cbig(const char *t, int y, int s, eadk_color_t c, const eadk_color_t *sh) {
+  int x = (W - (4 * slen(t) - 1) * s) / 2;
+  if (sh) big(t, x + s / 2 + 1, y + s / 2 + 1, s, *sh);
+  big(t, x, y, s, c);
+}
+
+static void card(int x, int y, int w, int h, eadk_color_t c, eadk_color_t border) {
+  fill(x + 3, y, w - 6, h, border);
+  fill(x, y + 3, w, h - 6, border);
+  fill(x + 1, y + 1, w - 2, h - 2, border);
+  fill(x + 3, y + 3, w - 6, h - 6, c);
+}
+
+/* petite animation de carte qui se retourne */
+static void flip(int x, int y, int w, int h, eadk_color_t c, eadk_color_t border) {
+  static const int div[] = {8, 4, 2};
+  for (int i = 0; i < 3; i++) {
+    int ww = w / div[i];
+    card(x + (w - ww) / 2, y, ww, h, c, border);
+    eadk_timing_msleep(30);
+  }
+  card(x, y, w, h, c, border);
+}
+
+/* ---------- clavier ---------- */
+
+static const eadk_key_t KEYS[] = {eadk_key_up, eadk_key_down, eadk_key_left, eadk_key_right,
+                                  eadk_key_ok, eadk_key_exe,  eadk_key_back};
+#define NKEYS ((int)(sizeof(KEYS) / sizeof(KEYS[0])))
+
+static bool any_down(void) {
+  eadk_keyboard_state_t s = eadk_keyboard_scan();
+  for (int i = 0; i < NKEYS; i++) {
+    if (eadk_keyboard_key_down(s, KEYS[i])) return true;
+  }
+  return false;
+}
+
+/* attend l'appui puis le relachement d'une touche ; EXE compte comme OK */
+static eadk_key_t getkey(void) {
+  while (true) {
+    eadk_keyboard_state_t s = eadk_keyboard_scan();
+    for (int i = 0; i < NKEYS; i++) {
+      if (eadk_keyboard_key_down(s, KEYS[i])) {
+        while (eadk_keyboard_key_down(eadk_keyboard_scan(), KEYS[i])) eadk_timing_msleep(20);
+        return KEYS[i] == eadk_key_exe ? eadk_key_ok : KEYS[i];
+      }
+    }
+    eadk_timing_msleep(20);
+  }
+}
+
+static bool confirm(void) {
+  card(50, 76, 220, 82, BG, AC);
+  ct("Quitter la partie ?", 90, WH, BG);
+  ct("OK : oui", 114, YL, BG);
+  ct("Retour : non", 132, GY, BG);
+  return getkey() == eadk_key_ok;
+}
+
+/* attend OK ; Retour propose de quitter la partie */
+static void wait_ok(void (*redraw)(void)) {
+  while (true) {
+    eadk_key_t k = getkey();
+    if (k == eadk_key_ok) return;
+    if (k == eadk_key_back) {
+      if (confirm()) longjmp(quit_jb, 1);
+      redraw();
+    }
+  }
+}
+
+static int rnd(int a, int b) { return a + (int)(eadk_random() % (uint32_t)(b - a + 1)); }
+
+/* ---------- etat de la partie ---------- */
+
+static int n_j, n_inf, n_fan;
+static int roles[MAXJ];
+static bool alive[MAXJ];
+static int pts[MAXJ];
+static const char *motc, *moti;
+static int last_pair = -1;
+
+/* parametres de l'ecran courant (pour le redessiner) */
+static int cur_j, cur_sel;
+static char cur_titre[24];
+
+/* ---------- reglages ---------- */
+
+static bool setup(void) {
+  static const char *const labels[] = {"Joueurs", "Infiltres", "Fantomes"};
+  const eadk_color_t cols[] = {AC, RD, CY};
+  int sel = 0;
+  char buf[24];
+  fill(0, 0, W, H, BG);
+  cbig("AGENT DOUBLE", 12, 5, WH, &AC);
+  ct("Qui cache son jeu ?", 50, GY, BG);
+  ct("OK : distribuer les mots", 212, YL, BG);
+  while (true) {
+    int vals[3] = {n_j, n_inf, n_fan};
+    for (int i = 0; i < 3; i++) {
+      int y = 82 + 34 * i;
+      eadk_color_t b = i == sel ? PA : BG;
+      fill(16, y - 6, 288, 30, b);
+      if (i == sel) fill(16, y - 6, 4, 30, cols[i]);
+      text(labels[i], 34, y, cols[i], b);
+      snprintf(buf, sizeof(buf), i == sel ? "< %d >  " : "  %d    ", vals[i]);
+      text(buf, 210, y, WH, b);
+    }
+    fill(0, 184, W, 20, BG);
+    snprintf(buf, sizeof(buf), "Civils : %d", n_j - n_inf - n_fan);
+    ct(buf, 186, GR, BG);
+    eadk_key_t k = getkey();
+    if (k == eadk_key_back) return false;
+    if (k == eadk_key_ok) return true;
+    if (k == eadk_key_up) {
+      sel = (sel + 2) % 3;
+    } else if (k == eadk_key_down) {
+      sel = (sel + 1) % 3;
+    } else {
+      int d = k == eadk_key_right ? 1 : -1;
+      if (sel == 0) {
+        n_j += d;
+        if (n_j < 3) n_j = 3;
+        if (n_j > MAXJ) n_j = MAXJ;
+      } else if (sel == 1) {
+        n_inf += d;
+        if (n_inf < 0) n_inf = 0;
+      } else {
+        n_fan += d;
+        if (n_fan < 0) n_fan = 0;
+      }
+      /* au moins 1 imposteur, et plus de Civils que d'imposteurs */
+      if (n_inf + n_fan == 0) {
+        if (sel == 2) n_fan = 1;
+        else n_inf = 1;
+      }
+      while (n_j - n_inf - n_fan <= n_inf + n_fan) {
+        if (n_fan > 0 && (sel == 2 || n_inf <= 1)) n_fan--;
+        else n_inf--;
+        if (n_inf + n_fan == 0) n_inf = 1;
+      }
+    }
+  }
+}
+
+static void deal(void) {
+  int i = rnd(0, NMOTS - 1);
+  while (i == last_pair) i = rnd(0, NMOTS - 1);
+  last_pair = i;
+  int a = rnd(0, 1);
+  motc = MOTS[i][a];
+  moti = MOTS[i][1 - a];
+  int k = 0;
+  for (int j = 0; j < n_j - n_inf - n_fan; j++) roles[k++] = CIV;
+  for (int j = 0; j < n_inf; j++) roles[k++] = INF;
+  for (int j = 0; j < n_fan; j++) roles[k++] = FAN;
+  for (int j = n_j - 1; j > 0; j--) {
+    int r = rnd(0, j);
+    int t = roles[j];
+    roles[j] = roles[r];
+    roles[r] = t;
+  }
+  for (int j = 0; j < n_j; j++) alive[j] = true;
+}
+
+/* ---------- distribution des mots ---------- */
+
+static void word_big(const char *w, int y, eadk_color_t c) {
+  char up[24];
+  int n = 0;
+  for (; w[n] && n < 23; n++) up[n] = (w[n] >= 'a' && w[n] <= 'z') ? w[n] - 32 : w[n];
+  up[n] = 0;
+  cbig(up, y, n <= 13 ? 4 : 3, c, NULL);
+}
+
+static void pass_screen(void) {
+  char buf[24];
+  fill(0, 0, W, H, BG);
+  snprintf(buf, sizeof(buf), "JOUEUR %d", cur_j + 1);
+  cbig(buf, 34, 6, WH, &AC);
+  ct("Prends la calculatrice", 110, WH, BG);
+  ct("et cache l'ecran aux autres", 130, GY, BG);
+  ct("OK : voir mon mot", 196, YL, BG);
+}
+
+static void word_screen(void) {
+  char buf[24];
+  fill(0, 0, W, H, BG);
+  snprintf(buf, sizeof(buf), "Joueur %d", cur_j + 1);
+  ct(buf, 14, GY, BG);
+  if (roles[cur_j] == FAN) {
+    flip(30, 44, 260, 136, PA, CY);
+    ct("Tu es le", 58, WH, PA);
+    cbig("FANTOME", 86, 5, CY, NULL);
+    ct("Tu n'as pas de mot :", 128, WH, PA);
+    ct("ecoute et bluffe !", 148, GY, PA);
+  } else {
+    flip(30, 44, 260, 136, PA, AC);
+    ct("Ton mot secret", 62, GY, PA);
+    word_big(roles[cur_j] == INF ? moti : motc, 100, YL);
+  }
+  ct("OK : cacher et passer", 200, YL, BG);
+}
+
+static void reveal(int j) {
+  cur_j = j;
+  pass_screen();
+  wait_ok(pass_screen);
+  word_screen();
+  wait_ok(word_screen);
+  fill(0, 0, W, H, BG);
+}
+
+/* celui qui commence n'est jamais un Fantome (si possible) */
+static int first(void) {
+  int ok[MAXJ], n = 0;
+  for (int i = 0; i < n_j; i++) {
+    if (alive[i] && roles[i] != FAN) ok[n++] = i;
+  }
+  return ok[rnd(0, n - 1)];
+}
+
+static void round_draw(void) {
+  char buf[32];
+  fill(0, 0, W, H, BG);
+  cbig(cur_titre, 38, 5, WH, &AC);
+  snprintf(buf, sizeof(buf), "Joueur %d commence.", cur_j + 1);
+  ct(buf, 102, YL, BG);
+  ct("Chacun donne un indice", 130, WH, BG);
+  ct("sur son mot, a tour de role.", 150, GY, BG);
+  ct("OK : passer au vote", 204, AC, BG);
+}
+
+static void round_screen(const char *titre) {
+  int i = 0;
+  for (; titre[i] && i < 23; i++) cur_titre[i] = titre[i];
+  cur_titre[i] = 0;
+  cur_j = first();
+  round_draw();
+  wait_ok(round_draw);
+}
+
+/* ---------- vote ---------- */
+
+static void cell(int i) {
+  char buf[24];
+  int x = 18 + 146 * (i % 2);
+  int y = 48 + 26 * (i / 2);
+  snprintf(buf, sizeof(buf), "Joueur %d", i + 1);
+  if (!alive[i]) {
+    fill(x, y, 138, 22, BG);
+    text(buf, x + 6, y + 2, GY, BG);
+    fill(x + 104, y + 6, 26, 10, COL(roles[i]));
+    return;
+  }
+  eadk_color_t b = i == cur_sel ? AC : PA;
+  fill(x, y, 138, 22, b);
+  text(buf, x + 6, y + 2, WH, b);
+}
+
+static void vote_draw(void) {
+  fill(0, 0, W, H, BG);
+  cbig("VOTE", 10, 5, WH, &AC);
+  for (int i = 0; i < n_j; i++) cell(i);
+  ct("Qui eliminer ?  OK : valider", 212, GY, BG);
+}
+
+static int vote(void) {
+  cur_sel = 0;
+  while (!alive[cur_sel]) cur_sel++;
+  vote_draw();
+  while (true) {
+    eadk_key_t k = getkey();
+    if (k == eadk_key_ok && alive[cur_sel]) return cur_sel;
+    if (k == eadk_key_back) {
+      if (confirm()) longjmp(quit_jb, 1);
+      vote_draw();
+      continue;
+    }
+    int d = k == eadk_key_up ? -2 : k == eadk_key_down ? 2 : k == eadk_key_left ? -1
+          : k == eadk_key_right ? 1 : 0;
+    if (!d) continue;
+    int j = cur_sel + d;
+    /* on saute les joueurs deja elimines */
+    while (j >= 0 && j < n_j && !alive[j]) j += d;
+    if (j >= 0 && j < n_j && (d == 2 || d == -2 || j / 2 == cur_sel / 2)) {
+      int old = cur_sel;
+      cur_sel = j;
+      cell(old);
+      cell(cur_sel);
+    }
+  }
+}
+
+/* ---------- elimination et fin ---------- */
+
+static void elim_draw(void) {
+  char buf[40];
+  int r = roles[cur_j];
+  fill(0, 0, W, H, BG);
+  snprintf(buf, sizeof(buf), "Joueur %d est elimine", cur_j + 1);
+  ct(buf, 16, WH, BG);
+  flip(30, 44, 260, 112, PA, COL(r));
+  ct("Il etait", 56, GY, PA);
+  cbig(NOMS_MAJ[r], 82, 5, COL(r), NULL);
+  if (r == INF) {
+    snprintf(buf, sizeof(buf), "Son mot : %s", moti);
+    ct(buf, 124, WH, PA);
+  }
+  if (r == FAN) {
+    ct("Il tente de deviner le mot", 168, WH, BG);
+    ct("des Civils. A-t-il trouve ?", 186, WH, BG);
+    ct("OK : oui   Retour : non", 210, YL, BG);
+  } else {
+    ct("OK : continuer", 200, YL, BG);
+  }
+}
+
+/* renvoie true si le Fantome elimine a devine le mot des Civils */
+static bool eliminated(int j) {
+  cur_j = j;
+  elim_draw();
+  if (roles[j] != FAN) {
+    wait_ok(elim_draw);
+    return false;
+  }
+  return getkey() == eadk_key_ok;
+}
+
+/* CIV, INF (Infiltres et Fantomes), ou -1 si la partie continue */
+static int winner(void) {
+  int imp = 0, civ = 0;
+  for (int i = 0; i < n_j; i++) {
+    if (!alive[i]) continue;
+    if (roles[i] == CIV) civ++;
+    else imp++;
+  }
+  if (imp == 0) return CIV;
+  if (civ <= 1) return INF;
+  return -1;
+}
+
+static void end_screen(int gagnant, int fan) {
+  char buf[40];
+  for (int i = 0; i < n_j; i++) {
+    if (gagnant == FAN) pts[i] += i == fan ? 5 : 0;
+    else if (gagnant == CIV) pts[i] += roles[i] == CIV ? 2 : 0;
+    else pts[i] += roles[i] != CIV ? 3 : 0;
+  }
+  eadk_color_t c = COL(gagnant);
+  fill(0, 0, W, H, BG);
+  cbig("VICTOIRE", 8, 5, c, &SH);
+  static const char *const qui[] = {"des Civils !", "des Infiltres !", "du Fantome !"};
+  ct(qui[gagnant], 38, c, BG);
+  snprintf(buf, sizeof(buf), "Civils : %s", motc);
+  text(buf, 14, 64, GR, BG);
+  snprintf(buf, sizeof(buf), "Infiltres : %s", moti);
+  text(buf, 14, 84, RD, BG);
+  for (int i = 0; i < n_j; i++) {
+    int x = 14 + 150 * (i % 2);
+    int y = 110 + 16 * (i / 2);
+    fill(x, y + 4, 8, 8, COL(roles[i]));
+    snprintf(buf, sizeof(buf), "J%d %s", i + 1, NOMS[roles[i]]);
+    text(buf, x + 14, y - 1, WH, BG);
+  }
+  ct("OK : scores", 214, YL, BG);
+  while (getkey() != eadk_key_ok) {
+  }
+}
+
+static eadk_key_t scores(void) {
+  char buf[16];
+  int top = 0;
+  for (int i = 0; i < n_j; i++) {
+    if (pts[i] > top) top = pts[i];
+  }
+  fill(0, 0, W, H, BG);
+  cbig("SCORES", 10, 5, WH, &AC);
+  for (int i = 0; i < n_j; i++) {
+    int x = 20 + 150 * (i % 2);
+    int y = 50 + 26 * (i / 2);
+    snprintf(buf, sizeof(buf), "J%d", i + 1);
+    text(buf, x, y, GY, BG);
+    snprintf(buf, sizeof(buf), "%d pts", pts[i]);
+    text(buf, x + 50, y, (pts[i] == top && top > 0) ? YL : WH, BG);
+  }
+  ct("OK : rejouer   Retour : menu", 212, AC, BG);
+  return getkey();
+}
+
+static void partie(void) {
+  deal();
+  for (int i = 0; i < n_j; i++) reveal(i);
+  round_screen("C'EST PARTI !");
+  while (true) {
+    int i = vote();
+    alive[i] = false;
+    if (eliminated(i)) {
+      end_screen(FAN, i);
+      return;
+    }
+    int g = winner();
+    if (g >= 0) {
+      end_screen(g, -1);
+      return;
+    }
+    round_screen("TOUR SUIVANT");
+  }
+}
+
+int main(int argc, char *argv[]) {
+  int pts_n = 0;
+  n_j = 5;
+  n_inf = 1;
+  n_fan = 0;
+  /* la touche qui a lance l'app est peut-etre encore enfoncee */
+  while (any_down()) eadk_timing_msleep(20);
+  while (true) {
+    if (!setup()) return 0;
+    if (pts_n != n_j) {
+      for (int i = 0; i < MAXJ; i++) pts[i] = 0;
+      pts_n = n_j;
+    }
+    while (true) {
+      if (setjmp(quit_jb)) break;
+      partie();
+      if (scores() != eadk_key_ok) break;
+    }
+  }
+}
