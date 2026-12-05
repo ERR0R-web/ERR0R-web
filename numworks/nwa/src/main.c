@@ -25,7 +25,7 @@ const uint32_t eadk_api_level __attribute__((section(".rodata.eadk_api_level")))
 #define GNT 8000
 #define MAXI 48
 #define MAXS 32
-#define FRAME 30
+#define FRAME 20
 
 static const eadk_color_t BG = RGB(24, 24, 32);
 static const eadk_color_t OR = RGB(217, 119, 87);
@@ -51,8 +51,9 @@ static const char *LEGS[2] = {".O.O...O.O.", "O.O.....O.O"};
 
 enum { T_TOKEN, T_BUG, T_STAR, T_SHIELD, T_SLOW, T_GUN };
 
-typedef struct { int ty, x, y, fr; } item_t;
-typedef struct { int x, y; } shot_t;
+/* yq : position verticale en 1/256 de pixel */
+typedef struct { int ty, x, y, yq; } item_t;
+typedef struct { int x, y, yq; } shot_t;
 
 static eadk_keyboard_state_t kb;
 
@@ -203,39 +204,49 @@ static int game(int best) {
   static item_t items[MAXI];
   static shot_t shots[MAXS];
   int ni = 0, ns = 0;
-  int px = (W - PW) / 2;
-  int sc = 0, lv = 3, t = 0, leg = 0, hurt = 0;
-  int32_t shield = 0, slow = 0, gun = 0;
-  int nxt = 20;
+  int fxq = (W - PW) / 2 * 256;
+  int px = fxq >> 8;
+  int sc = 0, lv = 3, leg = 0;
+  int32_t shield = 0, slow = 0, gun = 0, hurt = 0;
 
   fill(0, 0, W, H, BG);
   hud(sc, lv, best);
   wait_release();
+  int32_t last = now();
+  int32_t nxt = last + 600, fire = 0, legt = 0;
 
   while (lv > 0) {
     int32_t t0 = now();
+    int32_t dt = t0 - last;
+    if (dt > 100) dt = 100;
+    last = t0;
     scan();
-    t++;
-    /* difficulte progressive et plafonnee (vitesse en 1/16 de pixel) */
-    int sp16 = 32 + 80 * sc / (sc + 150);
-    if (slow > t0) sp16 /= 2;
-    int ps = 6 + imin(2, sc / 120);
+
+    /* vitesses en pixels par seconde (temps reel) : progressives et plafonnees */
+    int v = 110 + 170 * sc / (sc + 150);
+    if (slow > t0) v /= 2;
+    int dyq = v * dt * 256 / 1000;
 
     /* deplacement */
-    int nx = px;
-    if (key(eadk_key_left)) nx = imax(0, px - ps);
-    if (key(eadk_key_right)) nx = imin(W - PW, px + ps);
-    if (nx != px) {
-      fill(px, PY - 8, PW, 6, BG);
-      if (nx > px) fill(px, PY - 8, nx - px, PH + 8, BG);
-      else fill(nx + PW, PY - 8, px - nx, PH + 8, BG);
-      px = nx;
-      if (t % 3 == 0) leg ^= 1;
+    int d = 0;
+    if (key(eadk_key_left)) d = -1;
+    if (key(eadk_key_right)) d = 1;
+    if (d) {
+      fxq += d * (260 + imin(80, sc)) * dt * 256 / 1000;
+      fxq = imax(0, imin((W - PW) * 256, fxq));
+      int nx = fxq >> 8;
+      if (nx != px) {
+        fill(px, PY - 8, PW, 6, BG);
+        if (nx > px) fill(px, PY - 8, nx - px, PH + 8, BG);
+        else fill(nx + PW, PY - 8, px - nx, PH + 8, BG);
+        px = nx;
+        if (t0 > legt) { leg ^= 1; legt = t0 + 100; }
+      }
     }
 
     /* apparition */
-    if (t >= nxt && ni < MAXI) {
-      nxt = t + 10 + 1080 / (sc + 60);
+    if (t0 >= nxt && ni < MAXI) {
+      nxt = t0 + 300 + 30000 / (sc + 60);
       int r = rnd(0, 39), ty;
       if (r < 2) ty = T_STAR;
       else if (r == 2) ty = T_SHIELD;
@@ -243,18 +254,20 @@ static int game(int best) {
       else if (r == 4) ty = T_GUN;
       else if (r < 17 + imin(6, sc / 40)) ty = T_BUG;
       else ty = T_TOKEN;
-      items[ni++] = (item_t){ty, rnd(0, W - 20), SPY, 0};
+      items[ni++] = (item_t){ty, rnd(0, W - 20), SPY, SPY * 256};
     }
 
     /* tirs : effacer, avancer, toucher les bugs */
-    if (gun > t0 && t % 4 == 0 && ns < MAXS) {
-      shots[ns++] = (shot_t){px + PW / 2 - 1, PY - 14};
+    if (gun > t0 && t0 >= fire && ns < MAXS) {
+      fire = t0 + 120;
+      shots[ns++] = (shot_t){px + PW / 2 - 1, PY - 14, (PY - 14) * 256};
     }
     int keep = 0;
     for (int b = 0; b < ns; b++) {
       shot_t s = shots[b];
       fill(s.x, s.y, 2, 6, BG);
-      s.y -= 8;
+      s.yq -= 300 * dt * 256 / 1000;
+      s.y = s.yq >> 8;
       int hit = -1;
       for (int i = 0; i < ni; i++) {
         item_t *it = &items[i];
@@ -280,14 +293,13 @@ static int game(int best) {
     for (int i = 0; i < ni; i++) {
       item_t it = items[i];
       fill(it.x, it.y, 20, 18, BG);
-      it.fr += sp16;
-      it.y += it.fr >> 4;
-      it.fr &= 15;
+      it.yq += dyq;
+      it.y = it.yq >> 8;
       if (it.y + 16 > PY && it.y < PY + PH && it.x + 18 > px && it.x + 2 < px + PW) {
         switch (it.ty) {
           case T_BUG:
             if (shield > t0) sc += 1;
-            else { lv--; hurt = 10; }
+            else { lv--; hurt = t0 + 400; }
             break;
           case T_SHIELD: shield = t0 + SHT; break;
           case T_SLOW: slow = t0 + SLT; break;
@@ -304,9 +316,8 @@ static int game(int best) {
     ni = keep;
 
     for (int b = 0; b < ns; b++) fill(shots[b].x, shots[b].y, 2, 6, YL);
-    if (hurt) hurt--;
-    sprite(px, PY, S, leg, (hurt && t % 2) ? RD : OR);
-    bool on = shield > t0 && (shield - t0 > 2000 || t % 4 < 2);
+    sprite(px, PY, S, leg, (hurt > t0 && (t0 / 66) % 2) ? RD : OR);
+    bool on = shield > t0 && (shield - t0 > 2000 || (t0 / 125) % 2 == 0);
     fill(px + 2, PY - 4, PW - 4, 2, on ? BL : BG);
     fill(px + 15, PY - 8, 3, 4, gun > t0 ? GY : BG);
     bar(4, shield - t0, SHT, BL);
@@ -320,10 +331,13 @@ static int game(int best) {
       shield += pd;
       slow += pd;
       gun += pd;
+      hurt += pd;
+      nxt += pd;
+      last = now();
       continue;
     }
-    int32_t dt = FRAME - (now() - t0);
-    if (dt > 0) eadk_timing_msleep(dt);
+    int32_t w = FRAME - (now() - t0);
+    if (w > 0) eadk_timing_msleep(w);
   }
   return sc;
 }

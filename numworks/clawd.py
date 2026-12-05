@@ -88,8 +88,7 @@ def draw_item(t, x, y):
     fill_rect(x + 3, y + 15, 14, 2, CY)
 
 
-def bar(x, left, total, col):
-  n = int(100 * left / total) if left > 0 else 0
+def bar(x, n, col):
   fill_rect(x, TOP + 1, n, 3, col)
   fill_rect(x + n, TOP + 1, 100 - n, 3, BG)
 
@@ -144,40 +143,52 @@ def title():
 
 def game(best):
   fill_rect(0, 0, W, H, BG)
-  px = (W - PW) // 2
-  sc, lv, t, leg, hurt = 0, 3, 0, 0, 0
-  shield, slow, gun = 0, 0, 0
+  fx = (W - PW) / 2
+  px = int(fx)
+  sc, lv, leg = 0, 3, 0
+  shield = slow = gun = hurt = 0
   items, shots = [], []
-  nxt = 20
+  bars = [0, 0, 0]
+  look = lc = None
   hud(sc, lv, best)
   while keydown(KEY_OK) or keydown(KEY_EXE):
     sleep(0.02)
+  last = monotonic()
+  nxt = last + 0.6
+  fire = legt = 0
   while lv > 0:
     t0 = monotonic()
-    t += 1
-    # difficulte progressive et plafonnee (vitesse en 1/16 de pixel)
-    sp16 = 32 + 80 * sc // (sc + 150)
+    dt = min(0.1, t0 - last)
+    last = t0
+    # vitesses en pixels par seconde (temps reel) : progressives et plafonnees
+    v = 110 + 170 * sc / (sc + 150)
     if slow > t0:
-      sp16 //= 2
-    ps = 6 + min(2, sc // 120)
+      v /= 2
+    dy = v * dt
+    redraw = False
     # deplacement
-    nx = px
+    d = 0
     if keydown(KEY_LEFT):
-      nx = max(0, px - ps)
+      d = -1
     if keydown(KEY_RIGHT):
-      nx = min(W - PW, px + ps)
-    if nx != px:
-      fill_rect(px, PY - 8, PW, 6, BG)
-      if nx > px:
-        fill_rect(px, PY - 8, nx - px, PH + 8, BG)
-      else:
-        fill_rect(nx + PW, PY - 8, px - nx, PH + 8, BG)
-      px = nx
-      if t % 3 == 0:
-        leg ^= 1
+      d = 1
+    if d:
+      fx = max(0, min(W - PW, fx + d * (260 + min(80, sc)) * dt))
+      nx = int(fx)
+      if nx != px:
+        fill_rect(px, PY - 8, PW, 6, BG)
+        if nx > px:
+          fill_rect(px, PY - 8, nx - px, PH + 8, BG)
+        else:
+          fill_rect(nx + PW, PY - 8, px - nx, PH + 8, BG)
+        px = nx
+        redraw = True
+        if t0 > legt:
+          leg ^= 1
+          legt = t0 + 0.1
     # apparition
-    if t >= nxt:
-      nxt = t + 10 + 1080 // (sc + 60)
+    if t0 >= nxt:
+      nxt = t0 + 0.3 + 30 / (sc + 60)
       r = randint(0, 39)
       if r < 2:
         ty = 2
@@ -191,14 +202,16 @@ def game(best):
         ty = 1
       else:
         ty = 0
-      items.append([ty, randint(0, W - 20), SPY, 0])
+      items.append([ty, randint(0, W - 20), SPY, SPY])
     # tirs : effacer, avancer, toucher les bugs
-    if gun > t0 and t % 4 == 0:
-      shots.append([px + PW // 2 - 1, PY - 14])
+    if gun > t0 and t0 >= fire:
+      fire = t0 + 0.12
+      shots.append([px + PW // 2 - 1, PY - 14, PY - 14])
     alive = []
     for b in shots:
       fill_rect(b[0], b[1], 2, 6, BG)
-      b[1] -= 8
+      b[2] -= 300 * dt
+      b[1] = int(b[2])
       hit = None
       for it in items:
         if it[0] == 1 and it[1] <= b[0] + 2 and b[0] < it[1] + 20 \
@@ -213,21 +226,27 @@ def game(best):
       elif b[1] > SPY:
         alive.append(b)
     shots = alive
-    # chute
+    # chute : on ne redessine que les objets qui ont bouge
     keep = []
     for it in items:
-      ty, x, y, fr = it
-      fill_rect(x, y, 20, 18, BG)
-      fr += sp16
-      y += fr >> 4
-      it[3] = fr & 15
-      if y + 16 > PY and y < PY + PH and x + 18 > px and x + 2 < px + PW:
+      ty, x, y, yf = it
+      yf += dy
+      it[3] = yf
+      ny = int(yf)
+      if ny != y:
+        fill_rect(x, y, 20, 18, BG)
+        if y + 18 > PY - 8 and x + 20 > px and x < px + PW:
+          redraw = True
+      if ny + 16 > PY and ny < PY + PH and x + 18 > px and x + 2 < px + PW:
+        if ny == y:
+          fill_rect(x, y, 20, 18, BG)
+        redraw = True
         if ty == 1:
           if shield > t0:
             sc += 1
           else:
             lv -= 1
-            hurt = 10
+            hurt = t0 + 0.4
         elif ty == 3:
           shield = t0 + SHT
         elif ty == 4:
@@ -237,22 +256,33 @@ def game(best):
         else:
           sc += 5 if ty == 2 else 1
         hud(sc, lv, max(sc, best))
-      elif y + 18 <= H:
-        it[2] = y
-        draw_item(ty, x, y)
+      elif ny + 18 <= H:
+        if ny != y:
+          it[2] = ny
+          draw_item(ty, x, ny)
         keep.append(it)
     items = keep
     for b in shots:
       fill_rect(b[0], b[1], 2, 6, YL)
-    if hurt:
-      hurt -= 1
-    sprite(px, PY, S, leg, RD if hurt and t % 2 else OR)
-    on = shield > t0 and (shield - t0 > 2 or t % 4 < 2)
-    fill_rect(px + 2, PY - 4, PW - 4, 2, BL if on else BG)
-    fill_rect(px + 15, PY - 8, 3, 4, GY if gun > t0 else BG)
-    bar(4, shield - t0, SHT, BL)
-    bar(110, slow - t0, SLT, CY)
-    bar(216, gun - t0, GNT, GY)
+    # Clawd et ses accessoires : seulement si quelque chose a change
+    col = RD if hurt > t0 and int(t0 * 15) % 2 else OR
+    if redraw or col != lc:
+      sprite(px, PY, S, leg, col)
+      lc = col
+      look = None
+    on = shield > t0 and (shield - t0 > 2 or int(t0 * 8) % 2 == 0)
+    g = gun > t0
+    if look != (on, g):
+      fill_rect(px + 2, PY - 4, PW - 4, 2, BL if on else BG)
+      fill_rect(px + 15, PY - 8, 3, 4, GY if g else BG)
+      look = (on, g)
+    i = 0
+    for end, tot, c in ((shield, SHT, BL), (slow, SLT, CY), (gun, GNT, GY)):
+      n = int(100 * (end - t0) / tot) if end > t0 else 0
+      if n != bars[i]:
+        bar(4 + 106 * i, n, c)
+        bars[i] = n
+      i += 1
     if keydown(KEY_BACK):
       break
     if keydown(KEY_OK) or keydown(KEY_EXE):
@@ -262,10 +292,14 @@ def game(best):
       shield += pd
       slow += pd
       gun += pd
+      hurt += pd
+      nxt += pd
+      last = monotonic()
+      look = lc = None
       continue
-    dt = 0.03 - (monotonic() - t0)
-    if dt > 0:
-      sleep(dt)
+    w = 0.02 - (monotonic() - t0)
+    if w > 0:
+      sleep(w)
   return sc
 
 
