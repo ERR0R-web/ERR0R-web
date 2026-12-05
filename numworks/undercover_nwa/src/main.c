@@ -1,12 +1,15 @@
-/* Agent Double - jeu d'ambiance pour NumWorks (.nwa), 3 a 12 joueurs
+/* Undercover - jeu d'ambiance pour NumWorks (.nwa), 3 a 12 joueurs
  *
- * Les Civils recoivent tous le meme mot. Les Infiltres recoivent un mot
- * proche, sans savoir qu'ils sont infiltres. Les Fantomes n'ont pas de mot
- * et doivent bluffer. Chacun donne un indice, puis on vote pour eliminer
+ * Les Civils recoivent tous le meme mot. Les Undercovers recoivent un mot
+ * proche, sans savoir qu'ils sont Undercover. Mr White n'a pas de mot
+ * et doit bluffer. Chacun donne un indice, puis on vote pour eliminer
  * un joueur.
- * - Civils : gagnent quand tous les Infiltres et Fantomes sont elimines
- * - Infiltres et Fantomes : gagnent s'il ne reste plus qu'un Civil
- * - Fantome elimine : il peut deviner le mot des Civils et gagner seul
+ * - Civils : gagnent quand tous les Undercovers et Mr White sont elimines
+ * - Undercovers et Mr White : gagnent s'il ne reste plus qu'un Civil
+ * - Mr White elimine : il peut deviner le mot des Civils et gagner seul
+ *
+ * Noms des joueurs (facultatif) : ligne "Noms" du menu sur "Perso",
+ * lettres au clavier (comme en mode alpha), <x] efface.
  *
  * Fleches : choisir   OK / EXE : valider   Retour : retour / quitter
  */
@@ -14,7 +17,7 @@
 #include <setjmp.h>
 #include <stdio.h>
 
-const char eadk_app_name[] __attribute__((section(".rodata.eadk_app_name"))) = "Agent Double";
+const char eadk_app_name[] __attribute__((section(".rodata.eadk_app_name"))) = "Undercover";
 const uint32_t eadk_api_level __attribute__((section(".rodata.eadk_api_level"))) = 0;
 
 #define RGB(r, g, b) ((eadk_color_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
@@ -83,8 +86,7 @@ static const char *const FG[] = {
 };
 
 enum { CIV, INF, FAN };
-static const char *const NOMS[] = {"Civil", "Infiltre", "Fantome"};
-static const char *const NOMS_MAJ[] = {"CIVIL", "INFILTRE", "FANTOME"};
+static const char *const NOMS_MAJ[] = {"CIVIL", "UNDERCOVER", "MR WHITE"};
 static const eadk_color_t *const COUL[] = {&GR, &RD, &CY};
 #define COL(r) (*COUL[r])
 
@@ -185,19 +187,21 @@ static bool any_down(void) {
   return false;
 }
 
-/* attend l'appui puis le relachement d'une touche ; EXE compte comme OK */
-static eadk_key_t getkey(void) {
+/* attend l'appui puis le relachement d'une des touches ; EXE compte comme OK */
+static eadk_key_t getkey_in(const eadk_key_t *keys, int n) {
   while (true) {
     eadk_keyboard_state_t s = eadk_keyboard_scan();
-    for (int i = 0; i < NKEYS; i++) {
-      if (eadk_keyboard_key_down(s, KEYS[i])) {
-        while (eadk_keyboard_key_down(eadk_keyboard_scan(), KEYS[i])) eadk_timing_msleep(20);
-        return KEYS[i] == eadk_key_exe ? eadk_key_ok : KEYS[i];
+    for (int i = 0; i < n; i++) {
+      if (eadk_keyboard_key_down(s, keys[i])) {
+        while (eadk_keyboard_key_down(eadk_keyboard_scan(), keys[i])) eadk_timing_msleep(20);
+        return keys[i] == eadk_key_exe ? eadk_key_ok : keys[i];
       }
     }
     eadk_timing_msleep(20);
   }
 }
+
+static eadk_key_t getkey(void) { return getkey_in(KEYS, NKEYS); }
 
 static bool confirm(void) {
   card(50, 76, 220, 82, BG, AC);
@@ -230,6 +234,18 @@ static int pts[MAXJ];
 static const char *motc, *moti;
 static int last_pair = -1;
 
+/* noms des joueurs : vides = "Joueur N" */
+#define NOMLEN 9
+static char noms[MAXJ][NOMLEN + 1];
+static bool perso = false;
+
+static const char *nom(int i) {
+  static char autos[MAXJ][20];
+  if (perso && noms[i][0]) return noms[i];
+  snprintf(autos[i], sizeof(autos[i]), "Joueur %d", i + 1);
+  return autos[i];
+}
+
 /* parametres de l'ecran courant (pour le redessiner) */
 static int cur_j, cur_sel;
 static char cur_titre[24];
@@ -237,35 +253,38 @@ static char cur_titre[24];
 /* ---------- reglages ---------- */
 
 static bool setup(void) {
-  static const char *const labels[] = {"Joueurs", "Infiltres", "Fantomes"};
-  const eadk_color_t cols[] = {AC, RD, CY};
+  static const char *const labels[] = {"Joueurs", "Undercovers", "Mr White", "Noms"};
+  const eadk_color_t cols[] = {AC, RD, CY, YL};
   int sel = 0;
   char buf[24];
   fill(0, 0, W, H, BG);
-  cbig("AGENT DOUBLE", 12, 5, WH, &AC);
-  ct("Qui cache son jeu ?", 50, GY, BG);
-  ct("OK : distribuer les mots", 212, YL, BG);
+  cbig("UNDERCOVER", 10, 5, WH, &AC);
+  ct("Qui cache son jeu ?", 44, GY, BG);
+  ct("OK : distribuer les mots", 216, YL, BG);
   while (true) {
     int vals[3] = {n_j, n_inf, n_fan};
-    for (int i = 0; i < 3; i++) {
-      int y = 82 + 34 * i;
+    for (int i = 0; i < 4; i++) {
+      int y = 74 + 30 * i;
       eadk_color_t b = i == sel ? PA : BG;
-      fill(16, y - 6, 288, 30, b);
-      if (i == sel) fill(16, y - 6, 4, 30, cols[i]);
+      fill(16, y - 4, 288, 26, b);
+      if (i == sel) fill(16, y - 4, 4, 26, cols[i]);
       text(labels[i], 34, y, cols[i], b);
-      snprintf(buf, sizeof(buf), i == sel ? "< %d >  " : "  %d    ", vals[i]);
-      text(buf, 210, y, WH, b);
+      if (i < 3) snprintf(buf, sizeof(buf), i == sel ? "< %d >   " : "  %d     ", vals[i]);
+      else snprintf(buf, sizeof(buf), i == sel ? "< %s >" : "  %s  ", perso ? "Perso" : "Auto ");
+      text(buf, 190, y, WH, b);
     }
-    fill(0, 184, W, 20, BG);
+    fill(0, 190, W, 20, BG);
     snprintf(buf, sizeof(buf), "Civils : %d", n_j - n_inf - n_fan);
-    ct(buf, 186, GR, BG);
+    ct(buf, 192, GR, BG);
     eadk_key_t k = getkey();
     if (k == eadk_key_back) return false;
     if (k == eadk_key_ok) return true;
     if (k == eadk_key_up) {
-      sel = (sel + 2) % 3;
+      sel = (sel + 3) % 4;
     } else if (k == eadk_key_down) {
-      sel = (sel + 1) % 3;
+      sel = (sel + 1) % 4;
+    } else if (sel == 3) {
+      perso = !perso;
     } else {
       int d = k == eadk_key_right ? 1 : -1;
       if (sel == 0) {
@@ -293,6 +312,94 @@ static bool setup(void) {
   }
 }
 
+/* ---------- noms des joueurs ---------- */
+
+/* lettres portees par les touches (comme en mode alpha) */
+static const struct { eadk_key_t k; char c; } LETTRES[] = {
+  {eadk_key_exp, 'a'}, {eadk_key_ln, 'b'}, {eadk_key_log, 'c'}, {eadk_key_imaginary, 'd'},
+  {eadk_key_comma, 'e'}, {eadk_key_power, 'f'}, {eadk_key_sine, 'g'}, {eadk_key_cosine, 'h'},
+  {eadk_key_tangent, 'i'}, {eadk_key_pi, 'j'}, {eadk_key_sqrt, 'k'}, {eadk_key_square, 'l'},
+  {eadk_key_seven, 'm'}, {eadk_key_eight, 'n'}, {eadk_key_nine, 'o'},
+  {eadk_key_left_parenthesis, 'p'}, {eadk_key_right_parenthesis, 'q'}, {eadk_key_four, 'r'},
+  {eadk_key_five, 's'}, {eadk_key_six, 't'}, {eadk_key_multiplication, 'u'},
+  {eadk_key_division, 'v'}, {eadk_key_one, 'w'}, {eadk_key_two, 'x'}, {eadk_key_three, 'y'},
+  {eadk_key_plus, 'z'}, {eadk_key_minus, ' '},
+};
+#define NLETTRES ((int)(sizeof(LETTRES) / sizeof(LETTRES[0])))
+
+static void small(const char *t, int y, eadk_color_t c) {
+  eadk_display_draw_string(t, (eadk_point_t){(W - 7 * slen(t)) / 2, y}, false, c, BG);
+}
+
+static void nom_cell(int i, int sel) {
+  char buf[20];
+  int x = 18 + 146 * (i % 2);
+  int y = 34 + 26 * (i / 2);
+  eadk_color_t b = i == sel ? AC : PA;
+  fill(x, y, 138, 22, b);
+  if (noms[i][0] || i == sel) {
+    int n = slen(noms[i]);
+    snprintf(buf, sizeof(buf), "%s%s", noms[i], i == sel && n < NOMLEN ? "_" : "");
+    text(buf, x + 6, y + 2, WH, b);
+  } else {
+    snprintf(buf, sizeof(buf), "Joueur %d", i + 1);
+    text(buf, x + 6, y + 2, GY, b);
+  }
+}
+
+/* saisie des noms ; false si Retour (on revient aux reglages) */
+static bool noms_screen(void) {
+  eadk_key_t keys[NKEYS + 1 + NLETTRES];
+  int nk = 0;
+  for (int i = 0; i < NKEYS; i++) keys[nk++] = KEYS[i];
+  keys[nk++] = eadk_key_backspace;
+  for (int i = 0; i < NLETTRES; i++) keys[nk++] = LETTRES[i].k;
+  int sel = 0;
+  fill(0, 0, W, H, BG);
+  cbig("NOMS", 6, 4, WH, &AC);
+  for (int i = 0; i < n_j; i++) nom_cell(i, sel);
+  small("Ecris avec les lettres du clavier", 192, GY);
+  small("<x] efface   - espace   fleches : joueur", 206, GY);
+  ct("OK : jouer", 221, YL, BG);
+  while (true) {
+    eadk_key_t k = getkey_in(keys, nk);
+    if (k == eadk_key_ok) {
+      for (int i = 0; i < n_j; i++) {
+        int m = slen(noms[i]);
+        while (m > 0 && noms[i][m - 1] == ' ') noms[i][--m] = 0;
+      }
+      return true;
+    }
+    if (k == eadk_key_back) return false;
+    int old = sel;
+    int n = slen(noms[sel]);
+    if (k == eadk_key_up) sel -= 2;
+    else if (k == eadk_key_down) sel += 2;
+    else if (k == eadk_key_left) sel -= 1;
+    else if (k == eadk_key_right) sel += 1;
+    else if (k == eadk_key_backspace) {
+      if (n > 0) noms[sel][n - 1] = 0;
+    } else {
+      for (int i = 0; i < NLETTRES; i++) {
+        if (LETTRES[i].k != k) continue;
+        char c = LETTRES[i].c;
+        if (n >= NOMLEN || (c == ' ' && (n == 0 || noms[sel][n - 1] == ' '))) break;
+        if (c != ' ' && (n == 0 || noms[sel][n - 1] == ' ')) c -= 32;
+        noms[sel][n] = c;
+        noms[sel][n + 1] = 0;
+      }
+    }
+    if (sel < 0 || sel >= n_j) sel = old;
+    if (sel != old) {
+      /* pas d'espace en fin de nom */
+      int m = slen(noms[old]);
+      while (m > 0 && noms[old][m - 1] == ' ') noms[old][--m] = 0;
+      nom_cell(old, sel);
+    }
+    nom_cell(sel, sel);
+  }
+}
+
 static void deal(void) {
   int i = rnd(0, NMOTS - 1);
   while (i == last_pair) i = rnd(0, NMOTS - 1);
@@ -315,18 +422,24 @@ static void deal(void) {
 
 /* ---------- distribution des mots ---------- */
 
+static void upper(char *dst, const char *src, int n);
+
 static void word_big(const char *w, int y, eadk_color_t c) {
   char up[24];
-  int n = 0;
-  for (; w[n] && n < 23; n++) up[n] = (w[n] >= 'a' && w[n] <= 'z') ? w[n] - 32 : w[n];
-  up[n] = 0;
-  cbig(up, y, n <= 13 ? 4 : 3, c, NULL);
+  upper(up, w, sizeof(up));
+  cbig(up, y, slen(up) <= 13 ? 4 : 3, c, NULL);
+}
+
+static void upper(char *dst, const char *src, int n) {
+  int i = 0;
+  for (; src[i] && i < n - 1; i++) dst[i] = (src[i] >= 'a' && src[i] <= 'z') ? src[i] - 32 : src[i];
+  dst[i] = 0;
 }
 
 static void pass_screen(void) {
   char buf[24];
   fill(0, 0, W, H, BG);
-  snprintf(buf, sizeof(buf), "JOUEUR %d", cur_j + 1);
+  upper(buf, nom(cur_j), sizeof(buf));
   cbig(buf, 34, 6, WH, &AC);
   ct("Prends la calculatrice", 110, WH, BG);
   ct("et cache l'ecran aux autres", 130, GY, BG);
@@ -334,14 +447,12 @@ static void pass_screen(void) {
 }
 
 static void word_screen(void) {
-  char buf[24];
   fill(0, 0, W, H, BG);
-  snprintf(buf, sizeof(buf), "Joueur %d", cur_j + 1);
-  ct(buf, 14, GY, BG);
+  ct(nom(cur_j), 14, GY, BG);
   if (roles[cur_j] == FAN) {
     flip(30, 44, 260, 136, PA, CY);
-    ct("Tu es le", 58, WH, PA);
-    cbig("FANTOME", 86, 5, CY, NULL);
+    ct("Tu es", 58, WH, PA);
+    cbig("MR WHITE", 86, 5, CY, NULL);
     ct("Tu n'as pas de mot :", 128, WH, PA);
     ct("ecoute et bluffe !", 148, GY, PA);
   } else {
@@ -361,7 +472,7 @@ static void reveal(int j) {
   fill(0, 0, W, H, BG);
 }
 
-/* celui qui commence n'est jamais un Fantome (si possible) */
+/* celui qui commence n'est jamais Mr White (si possible) */
 static int first(void) {
   int ok[MAXJ], n = 0;
   for (int i = 0; i < n_j; i++) {
@@ -374,7 +485,7 @@ static void round_draw(void) {
   char buf[32];
   fill(0, 0, W, H, BG);
   cbig(cur_titre, 38, 5, WH, &AC);
-  snprintf(buf, sizeof(buf), "Joueur %d commence.", cur_j + 1);
+  snprintf(buf, sizeof(buf), "%s commence.", nom(cur_j));
   ct(buf, 102, YL, BG);
   ct("Chacun donne un indice", 130, WH, BG);
   ct("sur son mot, a tour de role.", 150, GY, BG);
@@ -393,10 +504,9 @@ static void round_screen(const char *titre) {
 /* ---------- vote ---------- */
 
 static void cell(int i) {
-  char buf[24];
+  const char *buf = nom(i);
   int x = 18 + 146 * (i % 2);
   int y = 48 + 26 * (i / 2);
-  snprintf(buf, sizeof(buf), "Joueur %d", i + 1);
   if (!alive[i]) {
     fill(x, y, 138, 22, BG);
     text(buf, x + 6, y + 2, GY, BG);
@@ -448,7 +558,7 @@ static void elim_draw(void) {
   char buf[40];
   int r = roles[cur_j];
   fill(0, 0, W, H, BG);
-  snprintf(buf, sizeof(buf), "Joueur %d est elimine", cur_j + 1);
+  snprintf(buf, sizeof(buf), "%s est elimine", nom(cur_j));
   ct(buf, 16, WH, BG);
   flip(30, 44, 260, 112, PA, COL(r));
   ct("Il etait", 56, GY, PA);
@@ -466,7 +576,7 @@ static void elim_draw(void) {
   }
 }
 
-/* renvoie true si le Fantome elimine a devine le mot des Civils */
+/* renvoie true si Mr White elimine a devine le mot des Civils */
 static bool eliminated(int j) {
   cur_j = j;
   elim_draw();
@@ -477,7 +587,7 @@ static bool eliminated(int j) {
   return getkey() == eadk_key_ok;
 }
 
-/* CIV, INF (Infiltres et Fantomes), ou -1 si la partie continue */
+/* CIV, INF (Undercovers et Mr White), ou -1 si la partie continue */
 static int winner(void) {
   int imp = 0, civ = 0;
   for (int i = 0; i < n_j; i++) {
@@ -500,18 +610,17 @@ static void end_screen(int gagnant, int fan) {
   eadk_color_t c = COL(gagnant);
   fill(0, 0, W, H, BG);
   cbig("VICTOIRE", 8, 5, c, &SH);
-  static const char *const qui[] = {"des Civils !", "des Infiltres !", "du Fantome !"};
+  static const char *const qui[] = {"des Civils !", "des Undercovers !", "de Mr White !"};
   ct(qui[gagnant], 38, c, BG);
   snprintf(buf, sizeof(buf), "Civils : %s", motc);
   text(buf, 14, 64, GR, BG);
-  snprintf(buf, sizeof(buf), "Infiltres : %s", moti);
+  snprintf(buf, sizeof(buf), "Undercovers : %s", moti);
   text(buf, 14, 84, RD, BG);
   for (int i = 0; i < n_j; i++) {
     int x = 14 + 150 * (i % 2);
     int y = 110 + 16 * (i / 2);
     fill(x, y + 4, 8, 8, COL(roles[i]));
-    snprintf(buf, sizeof(buf), "J%d %s", i + 1, NOMS[roles[i]]);
-    text(buf, x + 14, y - 1, WH, BG);
+    text(nom(i), x + 14, y - 1, COL(roles[i]), BG);
   }
   ct("OK : scores", 214, YL, BG);
   while (getkey() != eadk_key_ok) {
@@ -529,10 +638,9 @@ static eadk_key_t scores(void) {
   for (int i = 0; i < n_j; i++) {
     int x = 20 + 150 * (i % 2);
     int y = 50 + 26 * (i / 2);
-    snprintf(buf, sizeof(buf), "J%d", i + 1);
-    text(buf, x, y, GY, BG);
-    snprintf(buf, sizeof(buf), "%d pts", pts[i]);
-    text(buf, x + 50, y, (pts[i] == top && top > 0) ? YL : WH, BG);
+    text(nom(i), x, y, GY, BG);
+    snprintf(buf, sizeof(buf), "%3d", pts[i]);
+    text(buf, x + 100, y, (pts[i] == top && top > 0) ? YL : WH, BG);
   }
   ct("OK : rejouer   Retour : menu", 212, AC, BG);
   return getkey();
@@ -567,6 +675,7 @@ int main(int argc, char *argv[]) {
   while (any_down()) eadk_timing_msleep(20);
   while (true) {
     if (!setup()) return 0;
+    if (perso && !noms_screen()) continue;
     if (pts_n != n_j) {
       for (int i = 0; i < MAXJ; i++) pts[i] = 0;
       pts_n = n_j;

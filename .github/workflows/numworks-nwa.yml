@@ -4,13 +4,13 @@ on:
   push:
     paths:
       - "numworks/nwa/**"
-      - "numworks/agent_nwa/**"
+      - "numworks/undercover_nwa/**"
       - "numworks/thirdparty/**"
       - ".github/workflows/numworks-nwa.yml"
   pull_request:
     paths:
       - "numworks/nwa/**"
-      - "numworks/agent_nwa/**"
+      - "numworks/undercover_nwa/**"
       - "numworks/thirdparty/**"
   workflow_dispatch:
 
@@ -62,12 +62,12 @@ jobs:
           name: atelierspirale-nwa
           path: numworks/thirdparty/atelierspirale/games/atelierspirale/build/atelierspirale.nwa
 
-  # Agent Double (jeu d'ambiance facon Undercover)
-  agent:
+  # Undercover
+  undercover:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: numworks/agent_nwa
+        working-directory: numworks/undercover_nwa
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -82,8 +82,8 @@ jobs:
       - name: Upload app.nwa
         uses: actions/upload-artifact@v4
         with:
-          name: agent-double-nwa
-          path: numworks/agent_nwa/output/app.nwa
+          name: undercover-nwa
+          path: numworks/undercover_nwa/output/app.nwa
 
   # Jeux NumPlay (GPL v3, https://github.com/Mason363/NumPlay), compiles depuis leurs sources
   numplay:

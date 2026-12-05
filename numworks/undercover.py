@@ -1,13 +1,16 @@
-# Agent Double - jeu d'ambiance pour NumWorks (3 a 12 joueurs)
+# Undercover - jeu d'ambiance pour NumWorks (3 a 12 joueurs)
 #
-# Les Civils recoivent tous le meme mot. Les Infiltres recoivent
-# un mot proche, sans savoir qu'ils sont infiltres. Les Fantomes
-# n'ont pas de mot et doivent bluffer.
+# Les Civils recoivent tous le meme mot. Les Undercovers recoivent
+# un mot proche, sans savoir qu'ils sont Undercover. Mr White
+# n'a pas de mot et doit bluffer.
 # Chacun donne un indice sur son mot, puis on vote pour eliminer
 # un joueur.
-# - Civils : gagnent quand tous les Infiltres et Fantomes sont elimines
-# - Infiltres et Fantomes : gagnent s'il ne reste plus qu'un Civil
-# - Fantome elimine : il peut deviner le mot des Civils et gagner seul
+# - Civils : gagnent quand tous les Undercovers et Mr White sont elimines
+# - Undercovers et Mr White : gagnent s'il ne reste plus qu'un Civil
+# - Mr White elimine : il peut deviner le mot des Civils et gagner seul
+#
+# Noms des joueurs (facultatif) : ligne "Noms" du menu sur "Perso",
+# lettres au clavier (comme en mode alpha), <x] efface.
 #
 # Fleches : choisir   OK / EXE : valider   Retour : retour / quitter
 
@@ -76,9 +79,27 @@ FG = (".#.#.#####.##.#", "##.#.###.#.###.", ".###..#..#...##",
       ".#..#..#.....#.", "##...#.#.....#.", "......###......",
       ".#..#..........")
 CIV, INF, FAN = 0, 1, 2
-NOMS = ("Civil", "Infiltre", "Fantome")
+NOMS = ("Civil", "Undercover", "Mr White")
 COUL = (GR, RD, CY)
 KEYS = (KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_OK, KEY_EXE, KEY_BACK)
+
+
+# touches (numeros ion) et lettres qu'elles portent en mode alpha
+LETTRES = {18: "a", 19: "b", 20: "c", 21: "d", 22: "e", 23: "f", 24: "g",
+           25: "h", 26: "i", 27: "j", 28: "k", 29: "l", 30: "m", 31: "n",
+           32: "o", 33: "p", 34: "q", 36: "r", 37: "s", 38: "t", 39: "u",
+           40: "v", 42: "w", 43: "x", 44: "y", 45: "z", 46: " "}
+KEY_EFFACE = 17
+NOMLEN = 9
+# noms saisis (vides = "Joueur N") ; PERSO[0] : noms personnalises actifs
+NOMJ = [""] * 12
+PERSO = [False]
+
+
+def nom(i):
+  if PERSO[0] and NOMJ[i]:
+    return NOMJ[i]
+  return "Joueur " + str(i + 1)
 
 
 class Quit(Exception):
@@ -137,9 +158,9 @@ def flip(x, y, w, h, c, border):
   card(x, y, w, h, c, border)
 
 
-def getkey():
+def getkey(keys=KEYS):
   while True:
-    for k in KEYS:
+    for k in keys:
       if keydown(k):
         while keydown(k):
           sleep(0.02)
@@ -170,34 +191,36 @@ def wait_ok(redraw):
 def setup(cfg):
   n, u, f = cfg
   sel = 0
-  labels = ("Joueurs", "Infiltres", "Fantomes")
-  cols = (AC, RD, CY)
+  labels = ("Joueurs", "Undercovers", "Mr White", "Noms")
+  cols = (AC, RD, CY, YL)
   fill_rect(0, 0, W, H, BG)
-  cbig("AGENT DOUBLE", 10, 5, WH, AC)
-  ct("Qui cache son jeu ?", 46, GY)
+  cbig("UNDERCOVER", 8, 5, WH, AC)
+  ct("Qui cache son jeu ?", 40, GY)
   ct("OK : distribuer les mots", 202, YL)
   while True:
-    vals = (n, u, f)
-    for i in range(3):
-      y = 74 + 34 * i
+    vals = (n, u, f, "Perso" if PERSO[0] else "Auto ")
+    for i in range(4):
+      y = 66 + 28 * i
       b = PA if i == sel else BG
-      fill_rect(16, y - 6, 288, 30, b)
+      fill_rect(16, y - 4, 288, 26, b)
       if i == sel:
-        fill_rect(16, y - 6, 4, 30, cols[i])
+        fill_rect(16, y - 4, 4, 26, cols[i])
       draw_string(labels[i], 34, y, cols[i], b)
       draw_string(("< " if i == sel else "  ") + str(vals[i]) +
-                  (" >" if i == sel else "  ") + " ", 210, y, WH, b)
-    fill_rect(0, 176, W, 20, BG)
-    ct("Civils : " + str(n - u - f), 178, GR)
+                  (" >" if i == sel else "  ") + " ", 190, y, WH, b)
+    fill_rect(0, 178, W, 20, BG)
+    ct("Civils : " + str(n - u - f), 180, GR)
     k = getkey()
     if k == KEY_BACK:
       return None
     if k == KEY_OK:
       return [n, u, f]
     if k == KEY_UP:
-      sel = (sel + 2) % 3
+      sel = (sel + 3) % 4
     elif k == KEY_DOWN:
-      sel = (sel + 1) % 3
+      sel = (sel + 1) % 4
+    elif sel == 3:
+      PERSO[0] = not PERSO[0]
     else:
       d = 1 if k == KEY_RIGHT else -1
       if sel == 0:
@@ -219,6 +242,56 @@ def setup(cfg):
           u -= 1
         if u + f == 0:
           u = 1
+
+
+def nom_cell(i, sel):
+  x = 18 + 146 * (i % 2)
+  y = 32 + 24 * (i // 2)
+  b = AC if i == sel else PA
+  fill_rect(x, y, 138, 22, b)
+  if NOMJ[i] or i == sel:
+    t = NOMJ[i] + ("_" if i == sel and len(NOMJ[i]) < NOMLEN else "")
+    draw_string(t, x + 6, y + 2, WH, b)
+  else:
+    draw_string("Joueur " + str(i + 1), x + 6, y + 2, GY, b)
+
+
+def noms_screen(n):
+  # saisie des noms ; False si Retour (on revient aux reglages)
+  keys = KEYS + (KEY_EFFACE,) + tuple(LETTRES)
+  sel = 0
+  fill_rect(0, 0, W, H, BG)
+  cbig("NOMS", 6, 4, WH, AC)
+  for i in range(n):
+    nom_cell(i, sel)
+  ct("<x] efface   - espace", 178, GY)
+  ct("OK : jouer", 200, YL)
+  while True:
+    k = getkey(keys)
+    if k == KEY_OK:
+      for i in range(n):
+        NOMJ[i] = NOMJ[i].rstrip()
+      return True
+    if k == KEY_BACK:
+      return False
+    old = sel
+    t = NOMJ[sel]
+    d = {KEY_UP: -2, KEY_DOWN: 2, KEY_LEFT: -1, KEY_RIGHT: 1}.get(k, 0)
+    if d:
+      if 0 <= sel + d < n:
+        sel += d
+    elif k == KEY_EFFACE:
+      NOMJ[sel] = t[:-1]
+    elif len(t) < NOMLEN:
+      c = LETTRES[k]
+      if c != " " and (t == "" or t[-1] == " "):
+        c = c.upper()
+      if c != " " or (t != "" and t[-1] != " "):
+        NOMJ[sel] = t + c
+    if sel != old:
+      NOMJ[old] = NOMJ[old].rstrip()
+      nom_cell(old, sel)
+    nom_cell(sel, sel)
 
 
 LAST = [-1]
@@ -249,18 +322,18 @@ def word_big(w, y, c):
 def reveal(i, role, mot):
   def pass_screen():
     fill_rect(0, 0, W, H, BG)
-    cbig("JOUEUR " + str(i + 1), 30, 6, WH, AC)
+    cbig(nom(i).upper(), 30, 6, WH, AC)
     ct("Prends la calculatrice", 104, WH)
     ct("et cache l'ecran aux autres", 124, GY)
     ct("OK : voir mon mot", 186, YL)
 
   def word_screen():
     fill_rect(0, 0, W, H, BG)
-    ct("Joueur " + str(i + 1), 12, GY)
+    ct(nom(i), 12, GY)
     if role == FAN:
       flip(30, 40, 260, 130, PA, CY)
-      ct("Tu es le", 54, WH, PA)
-      cbig("FANTOME", 80, 5, CY)
+      ct("Tu es", 54, WH, PA)
+      cbig("MR WHITE", 80, 5, CY)
       ct("Tu n'as pas de mot :", 122, WH, PA)
       ct("ecoute et bluffe !", 142, GY, PA)
     else:
@@ -277,7 +350,7 @@ def reveal(i, role, mot):
 
 
 def first(roles, alive):
-  # celui qui commence n'est jamais un Fantome (si possible)
+  # celui qui commence n'est jamais Mr White (si possible)
   ok = [i for i in range(len(roles)) if alive[i] and roles[i] != FAN]
   return ok[randint(0, len(ok) - 1)]
 
@@ -286,7 +359,7 @@ def round_screen(titre, j):
   def draw():
     fill_rect(0, 0, W, H, BG)
     cbig(titre, 34, 5, WH, AC)
-    ct("Joueur " + str(j + 1) + " commence.", 96, YL)
+    ct(nom(j) + " commence.", 96, YL)
     ct("Chacun donne un indice", 124, WH)
     ct("sur son mot, a tour de role.", 144, GY)
     ct("OK : passer au vote", 192, AC)
@@ -297,7 +370,7 @@ def round_screen(titre, j):
 def cell(i, sel, alive, roles):
   x = 18 + 146 * (i % 2)
   y = 44 + 26 * (i // 2)
-  t = "Joueur " + str(i + 1)
+  t = nom(i)
   if not alive[i]:
     fill_rect(x, y, 138, 22, BG)
     draw_string(t, x + 6, y + 2, GY, BG)
@@ -341,12 +414,12 @@ def vote(roles, alive):
 
 
 def eliminated(i, role, motc, moti):
-  # renvoie True si le Fantome elimine a devine le mot des Civils
+  # renvoie True si Mr White elimine a devine le mot des Civils
   res = [False]
 
   def draw():
     fill_rect(0, 0, W, H, BG)
-    ct("Joueur " + str(i + 1) + " est elimine", 14, WH)
+    ct(nom(i) + " est elimine", 14, WH)
     flip(30, 40, 260, 110, PA, COUL[role])
     ct("Il etait", 52, GY, PA)
     cbig(NOMS[role].upper(), 76, 5, COUL[role])
@@ -395,15 +468,14 @@ def end_screen(gagnant, roles, motc, moti, pts, fan):
     fill_rect(0, 0, W, H, BG)
     c = COUL[gagnant]
     cbig("VICTOIRE", 6, 5, c, SH)
-    ct(("des Civils", "des Infiltres", "du Fantome")[gagnant] + " !", 36, c)
+    ct(("des Civils", "des Undercovers", "de Mr White")[gagnant] + " !", 36, c)
     draw_string("Civils : " + motc, 14, 62, GR, BG)
-    draw_string("Infiltres : " + moti, 14, 80, RD, BG)
+    draw_string("Undercovers : " + moti, 14, 80, RD, BG)
     for i in range(n):
       x = 14 + 150 * (i % 2)
       y = 104 + 16 * (i // 2)
       fill_rect(x, y + 4, 8, 8, COUL[roles[i]])
-      draw_string("J" + str(i + 1) + " " + NOMS[roles[i]], x + 14, y - 1,
-                  WH, BG)
+      draw_string(nom(i), x + 14, y - 1, COUL[roles[i]], BG)
     ct("OK : scores", 204, YL)
 
   draw()
@@ -419,8 +491,8 @@ def scores(pts):
     x = 20 + 150 * (i % 2)
     y = 46 + 24 * (i // 2)
     c = YL if pts[i] == top and top > 0 else WH
-    draw_string("J" + str(i + 1), x, y, GY, BG)
-    draw_string(str(pts[i]) + " pts", x + 50, y, c, BG)
+    draw_string(nom(i), x, y, GY, BG)
+    draw_string("%3d" % pts[i], x + 100, y, c, BG)
   ct("OK : rejouer   Retour : menu", 200, AC)
   return getkey()
 
@@ -452,6 +524,9 @@ def main():
     r = setup(cfg)
     if r is None:
       return
+    if PERSO[0] and not noms_screen(r[0]):
+      cfg = r
+      continue
     if len(pts) != r[0]:
       pts = [0] * r[0]
     cfg = r
