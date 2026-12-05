@@ -13,4 +13,4 @@ le site remplace les apps déjà présentes sur la calculatrice.
 | blockblast.nwa | Block Blast (NumPlay, GPL v3) | https://github.com/Mason363/NumPlay/tree/840e8c9567576e5947ce283e7747fa6922c289c9/games/blockblast |
 | leveldevil.nwa | Level Devil (NumPlay, GPL v3) | https://github.com/Mason363/NumPlay/tree/840e8c9567576e5947ce283e7747fa6922c289c9/games/leveldevil |
 
-Les jeux NumPlay sont compilés par `.github/workflows/numworks-nwa.yml` depuis ce commit.
+Les jeux NumPlay sont compilés par `.github/workflows/numworks-nwa.yml` depuis ce commit, avec un écran de chargement « version ERROR-404 » (voir `numworks/thirdparty/NUMPLAY-MODIFICATIONS.txt`).

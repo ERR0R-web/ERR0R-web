@@ -98,6 +98,8 @@ jobs:
     env:
       NUMPLAY_COMMIT: 840e8c9567576e5947ce283e7747fa6922c289c9
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
       - name: Install ARM toolchain
         uses: numworks/setup-arm-toolchain@latest
       - name: Setup Node.js
@@ -114,6 +116,9 @@ jobs:
       - name: Stub np_alloc (jeux autonomes)
         if: matrix.game == 'blockblast' || matrix.game == 'leveldevil'
         run: printf '\n__attribute__((weak)) void *np_alloc(uint32_t size) { (void)size; return 0; }\n' >> numplay/launcher/src/gfx.c
+      # Ecran de chargement "version ERROR-404" (voir numworks/thirdparty/NUMPLAY-MODIFICATIONS.txt)
+      - name: Ecran de chargement
+        run: python3 numworks/thirdparty/numplay-splash.py numplay ${{ matrix.game }}
       - name: Build
         run: make -C numplay/games/${{ matrix.game }} build check
       - name: Upload

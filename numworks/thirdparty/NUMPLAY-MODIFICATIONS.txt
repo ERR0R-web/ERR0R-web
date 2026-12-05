@@ -1,0 +1,16 @@
+Modifications apportees aux jeux NumPlay (GPL v3)
+=================================================
+
+Jeux originaux : 2048, Buckshot Roulette, Block Blast et Level Devil, de NumPlay
+par Mason Chen (https://github.com/Mason363/NumPlay, licence GPL v3), commit
+840e8c9567576e5947ce283e7747fa6922c289c9.
+
+Versions modifiees par ERROR-404, decembre 2026 (numworks/dist/*.nwa) :
+
+1. Un ecran de chargement (nom du jeu, astuce, "version ERROR-404") est ajoute
+   au debut de main() par numplay-splash.py, au moment de la compilation
+   (.github/workflows/numworks-nwa.yml). Code de l'ecran : numworks/common/splash.h.
+2. Block Blast et Level Devil : une fonction np_alloc vide est ajoutee a
+   launcher/src/gfx.c pour les compiler en apps autonomes.
+
+Le reste des jeux n'est pas modifie.
