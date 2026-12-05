@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - "numworks/nwa/**"
+      - "numworks/thirdparty/**"
       - ".github/workflows/numworks-nwa.yml"
   pull_request:
     paths:
       - "numworks/nwa/**"
+      - "numworks/thirdparty/**"
   workflow_dispatch:
 
 jobs:
@@ -32,3 +34,28 @@ jobs:
         with:
           name: clawd-catch-nwa
           path: numworks/nwa/output/app.nwa
+
+  # Atelier Spirale (GPL v3, sources dans numworks/thirdparty/atelierspirale)
+  atelierspirale:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: numworks/thirdparty/atelierspirale/games/atelierspirale
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install ARM toolchain
+        uses: numworks/setup-arm-toolchain@latest
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install nwlink
+        run: npm ci --no-audit --no-fund
+      - name: Build
+        run: make build check
+      - name: Upload atelierspirale.nwa
+        uses: actions/upload-artifact@v4
+        with:
+          name: atelierspirale-nwa
+          path: numworks/thirdparty/atelierspirale/games/atelierspirale/build/atelierspirale.nwa
