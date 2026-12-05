@@ -51,7 +51,7 @@ static const char *LEGS[2] = {".O.O...O.O.", "O.O.....O.O"};
 
 enum { T_TOKEN, T_BUG, T_STAR, T_SHIELD, T_SLOW, T_GUN };
 
-typedef struct { int ty, x, y; } item_t;
+typedef struct { int ty, x, y, fr; } item_t;
 typedef struct { int x, y; } shot_t;
 
 static eadk_keyboard_state_t kb;
@@ -206,6 +206,7 @@ static int game(int best) {
   int px = (W - PW) / 2;
   int sc = 0, lv = 3, t = 0, leg = 0, hurt = 0;
   int32_t shield = 0, slow = 0, gun = 0;
+  int nxt = 20;
 
   fill(0, 0, W, H, BG);
   hud(sc, lv, best);
@@ -215,13 +216,15 @@ static int game(int best) {
     int32_t t0 = now();
     scan();
     t++;
-    int sp = 2 + sc / 15;
-    if (slow > t0) sp = imax(1, sp / 2);
+    /* difficulte progressive et plafonnee (vitesse en 1/16 de pixel) */
+    int sp16 = 32 + 80 * sc / (sc + 150);
+    if (slow > t0) sp16 /= 2;
+    int ps = 6 + imin(2, sc / 120);
 
     /* deplacement */
     int nx = px;
-    if (key(eadk_key_left)) nx = imax(0, px - 6);
-    if (key(eadk_key_right)) nx = imin(W - PW, px + 6);
+    if (key(eadk_key_left)) nx = imax(0, px - ps);
+    if (key(eadk_key_right)) nx = imin(W - PW, px + ps);
     if (nx != px) {
       fill(px, PY - 8, PW, 6, BG);
       if (nx > px) fill(px, PY - 8, nx - px, PH + 8, BG);
@@ -231,15 +234,16 @@ static int game(int best) {
     }
 
     /* apparition */
-    if (t % imax(8, 28 - sc / 4) == 0 && ni < MAXI) {
+    if (t >= nxt && ni < MAXI) {
+      nxt = t + 10 + 1080 / (sc + 60);
       int r = rnd(0, 39), ty;
       if (r < 2) ty = T_STAR;
       else if (r == 2) ty = T_SHIELD;
       else if (r == 3) ty = T_SLOW;
       else if (r == 4) ty = T_GUN;
-      else if (r < 17 + imin(12, sc / 10)) ty = T_BUG;
+      else if (r < 17 + imin(6, sc / 40)) ty = T_BUG;
       else ty = T_TOKEN;
-      items[ni++] = (item_t){ty, rnd(0, W - 20), SPY};
+      items[ni++] = (item_t){ty, rnd(0, W - 20), SPY, 0};
     }
 
     /* tirs : effacer, avancer, toucher les bugs */
@@ -276,7 +280,9 @@ static int game(int best) {
     for (int i = 0; i < ni; i++) {
       item_t it = items[i];
       fill(it.x, it.y, 20, 18, BG);
-      it.y += sp;
+      it.fr += sp16;
+      it.y += it.fr >> 4;
+      it.fr &= 15;
       if (it.y + 16 > PY && it.y < PY + PH && it.x + 18 > px && it.x + 2 < px + PW) {
         switch (it.ty) {
           case T_BUG:

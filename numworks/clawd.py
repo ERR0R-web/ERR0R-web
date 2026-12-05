@@ -148,21 +148,24 @@ def game(best):
   sc, lv, t, leg, hurt = 0, 3, 0, 0, 0
   shield, slow, gun = 0, 0, 0
   items, shots = [], []
+  nxt = 20
   hud(sc, lv, best)
   while keydown(KEY_OK) or keydown(KEY_EXE):
     sleep(0.02)
   while lv > 0:
     t0 = monotonic()
     t += 1
-    sp = 2 + sc // 15
+    # difficulte progressive et plafonnee (vitesse en 1/16 de pixel)
+    sp16 = 32 + 80 * sc // (sc + 150)
     if slow > t0:
-      sp = max(1, sp // 2)
+      sp16 //= 2
+    ps = 6 + min(2, sc // 120)
     # deplacement
     nx = px
     if keydown(KEY_LEFT):
-      nx = max(0, px - 6)
+      nx = max(0, px - ps)
     if keydown(KEY_RIGHT):
-      nx = min(W - PW, px + 6)
+      nx = min(W - PW, px + ps)
     if nx != px:
       fill_rect(px, PY - 8, PW, 6, BG)
       if nx > px:
@@ -173,7 +176,8 @@ def game(best):
       if t % 3 == 0:
         leg ^= 1
     # apparition
-    if t % max(8, 28 - sc // 4) == 0:
+    if t >= nxt:
+      nxt = t + 10 + 1080 // (sc + 60)
       r = randint(0, 39)
       if r < 2:
         ty = 2
@@ -183,11 +187,11 @@ def game(best):
         ty = 4
       elif r == 4:
         ty = 5
-      elif r < 17 + min(12, sc // 10):
+      elif r < 17 + min(6, sc // 40):
         ty = 1
       else:
         ty = 0
-      items.append([ty, randint(0, W - 20), SPY])
+      items.append([ty, randint(0, W - 20), SPY, 0])
     # tirs : effacer, avancer, toucher les bugs
     if gun > t0 and t % 4 == 0:
       shots.append([px + PW // 2 - 1, PY - 14])
@@ -212,9 +216,11 @@ def game(best):
     # chute
     keep = []
     for it in items:
-      ty, x, y = it
+      ty, x, y, fr = it
       fill_rect(x, y, 20, 18, BG)
-      y += sp
+      fr += sp16
+      y += fr >> 4
+      it[3] = fr & 15
       if y + 16 > PY and y < PY + PH and x + 18 > px and x + 2 < px + PW:
         if ty == 1:
           if shield > t0:
@@ -231,7 +237,7 @@ def game(best):
         else:
           sc += 5 if ty == 2 else 1
         hud(sc, lv, max(sc, best))
-      elif y < H:
+      elif y + 18 <= H:
         it[2] = y
         draw_item(ty, x, y)
         keep.append(it)
