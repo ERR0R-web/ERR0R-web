@@ -345,7 +345,7 @@ static int game(int best) {
     }
 
     /* vitesses en pixels par seconde (temps reel) : progressives et plafonnees */
-    int v = 110 + 170 * sc / (sc + 150);
+    int v = 150 + 270 * sc / (sc + 250);
     if (slow > t0) v /= 2;
     int dyq = v * dt * 256 / 1000;
 
@@ -375,7 +375,7 @@ static int game(int best) {
     if (key(eadk_key_left)) d = -1;
     if (key(eadk_key_right)) d = 1;
     if (d) {
-      fxq += d * (260 + imin(80, sc)) * dt * 256 / 1000;
+      fxq += d * (300 + imin(150, sc / 2)) * dt * 256 / 1000;
       fxq = imax(0, imin((W - PW) * 256, fxq));
       int nx = fxq >> 8;
       if (nx != px) {
@@ -389,7 +389,7 @@ static int game(int best) {
 
     /* boss : deplacement et boules de feu */
     if (boss) {
-      bxq += bdir * imin(150, 60 + 15 * bk) * dt * 256 / 1000;
+      bxq += bdir * imin(200, 70 + 20 * bk) * dt * 256 / 1000;
       if (bxq < 0) { bxq = 0; bdir = 1; }
       else if (bxq > (W - BW) * 256) { bxq = (W - BW) * 256; bdir = -1; }
       int nx = bxq >> 8;
@@ -404,7 +404,7 @@ static int game(int best) {
 
     /* apparition (pas de petits bugs pendant le boss) */
     if (t0 >= nxt && ni < MAXI) {
-      int gap = 300 + 30000 / (sc + 60);
+      int gap = 220 + 30000 / (sc + 60);
       nxt = t0 + (boss ? gap * 3 / 2 : gap);
       int r = rnd(0, 39), ty, y0;
       if (boss) {
@@ -435,9 +435,11 @@ static int game(int best) {
     for (int b = 0; b < ns; b++) {
       shot_t s = shots[b];
       fill(s.x, s.y, 2, 6, BG);
-      s.yq -= 300 * dt * 256 / 1000;
+      /* collisions sur tout le trajet depuis l'image precedente (oy -> s.y) */
+      int oy = s.y;
+      s.yq -= 420 * dt * 256 / 1000;
       s.y = s.yq >> 8;
-      if (boss && s.y < BY + BH && s.y + 6 > BY && bix <= s.x + 2 && s.x < bix + BW) {
+      if (boss && s.y < BY + BH && oy + 6 > BY && bix <= s.x + 2 && s.x < bix + BW) {
         bhp--;
         bflash = t0 + 80;
         boom(s.x, BY + BH - 4, 2, C_SPARK, 1, t0, 10);
@@ -466,7 +468,7 @@ static int game(int best) {
       for (int i = 0; i < ni; i++) {
         item_t *it = &items[i];
         if (it->ty == T_BUG && it->x <= s.x + 2 && s.x < it->x + 20 &&
-            it->y <= s.y + 6 && s.y < it->y + 18) {
+            it->y <= oy + 6 && s.y < it->y + 18) {
           hit = i;
           break;
         }
@@ -488,9 +490,10 @@ static int game(int best) {
     for (int o = 0; o < nballs; o++) {
       ball_t bl = balls[o];
       fill(bl.x, bl.y, 6, 6, BG);
-      bl.yq += imin(260, 150 + 15 * bk) * dt * 256 / 1000;
+      int oy = bl.y;
+      bl.yq += imin(340, 180 + 20 * bk) * dt * 256 / 1000;
       bl.y = bl.yq >> 8;
-      if (bl.y + 6 > PY && bl.y < PY + PH && bl.x + 6 > px && bl.x < px + PW) {
+      if (bl.y + 6 > PY && oy < PY + PH && bl.x + 6 > px && bl.x < px + PW) {
         if (shield <= t0) {
           lv--;
           hurt = t0 + 400;
@@ -512,9 +515,10 @@ static int game(int best) {
     for (int i = 0; i < ni; i++) {
       item_t it = items[i];
       fill(it.x, it.y, 20, 18, BG);
+      int oy = it.y;
       it.yq += dyq;
       it.y = it.yq >> 8;
-      if (it.y + 16 > PY && it.y < PY + PH && it.x + 18 > px && it.x + 2 < px + PW) {
+      if (it.y + 16 > PY && oy < PY + PH && it.x + 18 > px && it.x + 2 < px + PW) {
         upd = true;
         switch (it.ty) {
           case T_BUG:

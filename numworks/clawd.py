@@ -238,7 +238,7 @@ def game(best):
     dt = min(0.1, t0 - last)
     last = t0
     # vitesses en pixels par seconde (temps reel) : progressives et plafonnees
-    v = 110 + 170 * sc / (sc + 150)
+    v = 150 + 270 * sc / (sc + 250)
     if slow > t0:
       v /= 2
     dy = v * dt
@@ -277,7 +277,7 @@ def game(best):
     if keydown(KEY_RIGHT):
       d = 1
     if d:
-      fx = max(0, min(W - PW, fx + d * (260 + min(80, sc)) * dt))
+      fx = max(0, min(W - PW, fx + d * (300 + min(150, sc // 2)) * dt))
       nx = int(fx)
       if nx != px:
         fr(px, PY - 8, PW, 6, BG)
@@ -292,7 +292,7 @@ def game(best):
           legt = t0 + 0.1
     # boss : deplacement et boules de feu
     if boss:
-      bx += bdir * min(150, 60 + 15 * bk) * dt
+      bx += bdir * min(200, 70 + 20 * bk) * dt
       if bx < 0:
         bx, bdir = 0, 1
       elif bx > W - BW:
@@ -309,7 +309,7 @@ def game(best):
         balls.append([bix + BW // 2 - 3, BY + BH, BY + BH])
     # apparition (pas de petits bugs pendant le boss)
     if t0 >= nxt:
-      nxt = t0 + (0.3 + 30 / (sc + 60)) * (1.5 if boss else 1)
+      nxt = t0 + (0.22 + 30 / (sc + 60)) * (1.5 if boss else 1)
       r = randint(0, 39)
       if boss:
         ty = 2 if r < 2 else 3 if r == 2 else 5 if r < 6 else 4 if r == 6 else 0
@@ -328,9 +328,11 @@ def game(best):
       fr(b[0], b[1], 2, 6, BG)
       if b[1] < BY + BH:
         bdirty = True
-      b[2] -= 300 * dt
+      # collisions sur tout le trajet depuis l'image precedente (ob -> b[1])
+      ob = b[1]
+      b[2] -= 420 * dt
       b[1] = int(b[2])
-      if boss and b[1] < BY + BH and b[1] + 6 > BY \
+      if boss and b[1] < BY + BH and ob + 6 > BY \
          and bix <= b[0] + 2 and b[0] < bix + BW:
         bhp -= 1
         bflash = t0 + 0.08
@@ -358,7 +360,7 @@ def game(best):
       hit = None
       for it in items:
         if it[0] == 1 and it[1] <= b[0] + 2 and b[0] < it[1] + 20 \
-           and it[2] <= b[1] + 6 and b[1] < it[2] + 18:
+           and it[2] <= ob + 6 and b[1] < it[2] + 18:
           hit = it
           break
       if hit:
@@ -376,9 +378,10 @@ def game(best):
       fr(o[0], o[1], 6, 6, BG)
       if o[1] + 6 > PY - 8 and o[0] + 6 > px and o[0] < px + PW:
         redraw = True
-      o[2] += min(260, 150 + 15 * bk) * dt
+      oy = o[1]
+      o[2] += min(340, 180 + 20 * bk) * dt
       o[1] = int(o[2])
-      if o[1] + 6 > PY and o[1] < PY + PH and o[0] + 6 > px and o[0] < px + PW:
+      if o[1] + 6 > PY and oy < PY + PH and o[0] + 6 > px and o[0] < px + PW:
         redraw = True
         if shield <= t0:
           lv -= 1
@@ -405,7 +408,7 @@ def game(best):
           bdirty = True
         if y + 18 > PY - 8 and x + 20 > px and x < px + PW:
           redraw = True
-      if ny + 16 > PY and ny < PY + PH and x + 18 > px and x + 2 < px + PW:
+      if ny + 16 > PY and y < PY + PH and x + 18 > px and x + 2 < px + PW:
         if ny == y:
           fr(x, y, 20, 18, BG)
         redraw = upd = True
