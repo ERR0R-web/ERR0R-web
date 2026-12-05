@@ -41,26 +41,72 @@ MOTS = ("Chat/Chien;Lion/Tigre;Requin/Dauphin;Abeille/Guepe;"
         "Fraise/Cerise;Citron/Orange;Banane/Mangue;Carotte/Radis;"
         "Fromage/Beurre;Pain/Brioche;Croissant/Pain au chocolat;"
         "Limonade/Jus d'orange;Soupe/Salade;Bonbon/Chewing-gum;"
-        "Plage/Piscine;Mer/Lac;Montagne/Colline;Foret/Jungle;"
-        "Desert/Savane;Hotel/Camping;Chateau/Palais;Ecole/College;"
-        "Cinema/Theatre;Musee/Bibliotheque;Hopital/Pharmacie;"
-        "Avion/Helicoptere;Train/Metro;Bus/Tramway;Velo/Trottinette;"
-        "Bateau/Sous-marin;Fusee/Satellite;Voiture/Camion;"
-        "Guitare/Violon;Piano/Batterie;Chanteur/Rappeur;Danse/Gym;"
-        "Football/Rugby;Tennis/Ping-pong;Basket/Handball;Ski/Snowboard;"
-        "Natation/Plongee;Boxe/Judo;Echecs/Dames;Cartes/Des;"
-        "Lego/Puzzle;Toboggan/Balancoire;"
-        "Medecin/Infirmier;Policier/Pompier;Professeur/Directeur;"
-        "Roi/Prince;Pirate/Viking;Vampire/Zombie;Sorciere/Fee;"
-        "Dragon/Dinosaure;Robot/Cyborg;Astronaute/Pilote;"
-        "Soleil/Lune;Pluie/Orage;Neige/Grele;Arc-en-ciel/Aurore;"
-        "Noel/Paques;Mariage/Anniversaire;Vacances/Week-end;"
-        "Telephone/Tablette;Ordinateur/Console;Livre/Magazine;"
-        "Stylo/Crayon;Montre/Bracelet;Lunettes/Lentilles;"
-        "Lit/Canape;Coussin/Oreiller;Douche/Baignoire;Savon/Shampoing;"
-        "Casquette/Chapeau;Echarpe/Cravate;Botte/Sandale;Short/Jupe;"
-        "Fourchette/Cuillere;Four/Micro-ondes;Rose/Tulipe;Sapin/Palmier;"
-        "Photo/Selfie;Momie/Squelette;Tresor/Coffre;Bougie/Lampe")
+        "Plage/Piscine;Mer/Lac;Montagne/Colline;Foret/Jungle;Desert/Savane;"
+        "Hotel/Camping;Chateau/Palais;Ecole/College;Cinema/Theatre;"
+        "Musee/Bibliotheque;Hopital/Pharmacie;Avion/Helicoptere;Train/Metro;"
+        "Bus/Tramway;Velo/Trottinette;Bateau/Sous-marin;Fusee/Satellite;"
+        "Voiture/Camion;Guitare/Violon;Piano/Batterie;Chanteur/Rappeur;"
+        "Danse/Gym;Football/Rugby;Tennis/Ping-pong;Basket/Handball;"
+        "Ski/Snowboard;Natation/Plongee;Boxe/Judo;Echecs/Dames;Cartes/Des;"
+        "Lego/Puzzle;Toboggan/Balancoire;Medecin/Infirmier;Policier/Pompier;"
+        "Professeur/Directeur;Roi/Prince;Pirate/Viking;Vampire/Zombie;"
+        "Sorciere/Fee;Dragon/Dinosaure;Robot/Cyborg;Astronaute/Pilote;"
+        "Soleil/Lune;Pluie/Orage;Neige/Grele;Arc-en-ciel/Aurore;Noel/Paques;"
+        "Mariage/Anniversaire;Vacances/Week-end;Telephone/Tablette;"
+        "Ordinateur/Console;Livre/Magazine;Stylo/Crayon;Montre/Bracelet;"
+        "Lunettes/Lentilles;Lit/Canape;Coussin/Oreiller;Douche/Baignoire;"
+        "Savon/Shampoing;Casquette/Chapeau;Echarpe/Cravate;Botte/Sandale;"
+        "Short/Jupe;Fourchette/Cuillere;Four/Micro-ondes;Rose/Tulipe;"
+        "Sapin/Palmier;Photo/Selfie;Momie/Squelette;Tresor/Coffre;"
+        "Bougie/Lampe;Ecureuil/Lapin;Grenouille/Crapaud;Tortue/Escargot;"
+        "Aigle/Faucon;Perroquet/Toucan;Girafe/Zebre;Elephant/Rhinoceros;"
+        "Kangourou/Koala;Ours/Panda;Singe/Gorille;Crocodile/Alligator;"
+        "Poulpe/Meduse;Baleine/Orque;Moustique/Mouche;Fourmi/Termite;"
+        "Coq/Poule;Mouton/Lama;Cochon/Sanglier;Chameau/Dromadaire;"
+        "Araignee/Scorpion;Spaghetti/Lasagnes;Sushi/Maki;Tacos/Kebab;"
+        "Raclette/Fondue;Quiche/Tarte;Cookie/Brownie;Donut/Beignet;"
+        "Popcorn/Barbe a papa;Nutella/Confiture;Yaourt/Compote;"
+        "Omelette/Oeuf dur;Saucisse/Jambon;Poulet/Dinde;Saumon/Thon;"
+        "Ananas/Noix de coco;Pasteque/Melon;Raisin/Myrtille;Tomate/Poivron;"
+        "Concombre/Courgette;Patate/Patate douce;Coca/Ice tea;"
+        "Lait/Chocolat chaud;Miel/Sirop;Sel/Poivre;Macaron/Meringue;"
+        "Paris/Londres;New York/Los Angeles;Japon/Chine;Italie/Espagne;"
+        "Afrique/Amerique;Igloo/Cabane;Tour Eiffel/Big Ben;Pyramide/Sphinx;"
+        "Volcan/Geyser;Ile/Presqu'ile;Riviere/Cascade;Grotte/Tunnel;"
+        "Parc/Jardin;Zoo/Aquarium;Supermarche/Marche;Boulangerie/Patisserie;"
+        "Restaurant/Cantine;Aeroport/Gare;Stade/Gymnase;Prison/Commissariat;"
+        "Eglise/Cathedrale;Ferme/Grange;Port/Phare;Netflix/YouTube;"
+        "Instagram/TikTok;Snapchat/WhatsApp;Minecraft/Roblox;"
+        "Fortnite/Call of Duty;Mario/Sonic;Pokemon/Digimon;Manette/Clavier;"
+        "Ecouteurs/Casque;Wifi/Bluetooth;Imprimante/Scanner;"
+        "Calculatrice/Regle;Television/Projecteur;Appareil photo/Camera;"
+        "Drone/Avion RC;Harry Potter/Star Wars;Batman/Spiderman;"
+        "Superman/Iron Man;Mickey/Donald;Shrek/Hulk;Pikachu/Rondoudou;"
+        "Simba/Nemo;Pere Noel/Lapin de Paques;Licorne/Pegase;Sirene/Nymphe;"
+        "Fantome/Esprit;Ninja/Samourai;Cowboy/Indien;Chevalier/Mousquetaire;"
+        "Clown/Mime;Magicien/Illusionniste;Detective/Espion;Chef/Cuisinier;"
+        "Coiffeur/Barbier;Facteur/Livreur;Boulanger/Patissier;Avocat/Juge;"
+        "Youtubeur/Streamer;Volley/Beach-volley;Golf/Mini-golf;"
+        "Patinage/Roller;Surf/Skate;Escalade/Randonnee;Karate/Taekwondo;"
+        "Course/Marathon;Bowling/Billard;Flechettes/Tir a l'arc;"
+        "Cache-cache/Chat perche;Monopoly/Cluedo;Uno/Mille bornes;"
+        "Poupee/Peluche;Ballon/Frisbee;Cerf-volant/Parapente;Hiver/Automne;"
+        "Printemps/Ete;Matin/Soir;Nuit/Crepuscule;Etoile/Planete;"
+        "Comete/Meteorite;Tornade/Ouragan;Brouillard/Nuage;Tonnerre/Eclair;"
+        "Feu/Braise;Glacon/Givre;Parapluie/Parasol;Sac a dos/Valise;"
+        "Portefeuille/Porte-monnaie;Cle/Cadenas;Miroir/Fenetre;"
+        "Porte/Portail;Escalier/Ascenseur;Bureau/Table;Chaise/Tabouret;"
+        "Armoire/Commode;Tapis/Moquette;Rideau/Store;Couette/Couverture;"
+        "Pyjama/Peignoir;Pull/Sweat;Jean/Jogging;Chaussons/Pantoufles;"
+        "Gants/Moufles;Bague/Collier;Parfum/Deodorant;"
+        "Dentifrice/Brosse a dents;Ciseaux/Couteau;Marteau/Tournevis;"
+        "Colle/Scotch;Gomme/Effaceur;Cahier/Classeur;Sac/Panier;"
+        "Bouteille/Gourde;Verre/Tasse;Assiette/Bol;Casserole/Poele;"
+        "Frigo/Congelateur;Aspirateur/Balai;Harpe/Lyre;Trompette/Saxophone;"
+        "Flute/Clarinette;Micro/Haut-parleur;Concert/Festival;"
+        "Karaoke/Chorale;Disco/Boite de nuit;Cirque/Fete foraine;"
+        "Halloween/Carnaval;Pique-nique/Barbecue;Bapteme/Communion;"
+        "Examen/Controle;Recreation/Pause;Devoirs/Expose;Lycee/Universite")
 
 # Police en gros pixels (3 x 5) pour les titres
 FC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?-'"
@@ -297,13 +343,24 @@ def noms_screen(n):
 LAST = [-1]
 
 
+NPAIRES = MOTS.count(";") + 1
+
+
+def paire(i):
+  # i-eme paire, sans decouper toute la liste (economise la memoire)
+  d = 0
+  for _ in range(i):
+    d = MOTS.find(";", d) + 1
+  e = MOTS.find(";", d)
+  return MOTS[d:e if e >= 0 else len(MOTS)].split("/")
+
+
 def deal(n, u, f):
-  paires = MOTS.split(";")
-  i = randint(0, len(paires) - 1)
+  i = randint(0, NPAIRES - 1)
   while i == LAST[0]:
-    i = randint(0, len(paires) - 1)
+    i = randint(0, NPAIRES - 1)
   LAST[0] = i
-  a, b = paires[i].split("/")
+  a, b = paire(i)
   if randint(0, 1):
     a, b = b, a
   roles = [CIV] * (n - u - f) + [INF] * u + [FAN] * f
