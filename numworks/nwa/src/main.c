@@ -6,7 +6,8 @@
  *   (x2 tous les 5, jusqu'a x5). Rater ou se faire toucher le remet a zero
  * Boss : un gros bug arrive a 50 points, puis de plus en plus espaces.
  *   Clawd tire tout seul. Victoire = +25 points et +1 vie (5 max)
- * OK / EXE : jouer, puis pause en jeu. Retour : quitter
+ * OK / EXE : jouer, puis pause en jeu. Retour : menu, puis quitter
+ * Record : garde tant que l'application reste ouverte
  */
 #include <eadk.h>
 #include <stdio.h>
@@ -240,9 +241,20 @@ static int32_t pause_menu(void) {
   return ok ? now() - t0 : -1;
 }
 
-static void title(void) {
+static void ctext(const char *t, int y, eadk_color_t fg, eadk_color_t bg) {
+  int n = 0;
+  while (t[n]) n++;
+  text(t, (W - 10 * n) / 2, y, fg, bg);
+}
+
+static void title(int best) {
+  char buf[24];
   fill(0, 0, W, H, BG);
   text("CLAWD CATCH", 105, 18, OR, BG);
+  if (best) {
+    snprintf(buf, sizeof(buf), "Record : %d", best);
+    ctext(buf, 38, YL, BG);
+  }
   sprite(127, 60, 6, 0, OR);
   text("Attrape les {} et les *", 45, 112, GR, BG);
   text("Evite les bugs et les boss", 30, 132, RD, BG);
@@ -504,19 +516,29 @@ static int game(int best) {
 int main(int argc, char *argv[]) {
   int best = 0;
   char buf[24];
-  title();
-  if (!wait_start()) return 0;
   while (true) {
-    int sc = game(best);
-    best = imax(best, sc);
-    fill(60, 80, 200, 90, BK);
-    fill(60, 80, 200, 2, OR);
-    fill(60, 168, 200, 2, OR);
-    text("GAME OVER", 115, 90, RD, BK);
-    snprintf(buf, sizeof(buf), "Score : %d", sc);
-    text(buf, 100, 115, WH, BK);
-    text("OK : rejouer", 100, 140, OR, BK);
-    eadk_timing_msleep(500);
+    title(best);
     if (!wait_start()) return 0;
+    while (true) {
+      int old = best;
+      int sc = game(best);
+      best = imax(best, sc);
+      fill(60, 76, 200, 120, BK);
+      fill(60, 76, 200, 2, OR);
+      fill(60, 194, 200, 2, OR);
+      ctext("GAME OVER", 84, RD, BK);
+      snprintf(buf, sizeof(buf), "Score : %d", sc);
+      ctext(buf, 106, WH, BK);
+      if (sc > old) {
+        ctext("NOUVEAU RECORD !", 128, YL, BK);
+      } else {
+        snprintf(buf, sizeof(buf), "Record : %d", best);
+        ctext(buf, 128, YL, BK);
+      }
+      ctext("OK : rejouer", 152, OR, BK);
+      ctext("Retour : menu", 172, GY, BK);
+      eadk_timing_msleep(500);
+      if (!wait_start()) break;
+    }
   }
 }

@@ -11,7 +11,9 @@
 #   espaces. Clawd tire tout seul, evite ses boules de feu.
 #   Victoire = +25 points et +1 vie (5 max)
 # OK / EXE : jouer, puis pause en jeu
-# Retour (Back) : quitter
+# Retour (Back) : menu, puis quitter
+# Record : garde tant que la console Python reste ouverte.
+#   Apres avoir quitte, tape main() pour rejouer sans le perdre.
 
 from kandinsky import fill_rect, draw_string
 from ion import keydown, KEY_LEFT, KEY_RIGHT, KEY_OK, KEY_EXE, KEY_BACK
@@ -161,9 +163,15 @@ def wait_start():
     sleep(0.02)
 
 
-def title():
+def ctext(t, y, fg, bg):
+  draw_string(t, (W - 10 * len(t)) // 2, y, fg, bg)
+
+
+def title(best):
   fill_rect(0, 0, W, H, BG)
   draw_string("CLAWD CATCH", 105, 18, OR, BG)
+  if best:
+    ctext("Record : " + str(best), 38, YL, BG)
   sprite(127, 60, 6, 0, OR)
   draw_string("Attrape les {} et les *", 45, 110, GR, BG)
   draw_string("Evite les bugs et les boss", 30, 128, RD, BG)
@@ -435,23 +443,36 @@ def game(best):
   return sc
 
 
+BEST = 0
+
+
 def main():
-  best = 0
-  title()
-  if not wait_start():
-    return
+  global BEST
   while True:
-    sc = game(best)
-    best = max(best, sc)
-    fill_rect(60, 70, 200, 90, BK)
-    fill_rect(60, 70, 200, 2, OR)
-    fill_rect(60, 158, 200, 2, OR)
-    draw_string("GAME OVER", 115, 80, RD, BK)
-    draw_string("Score : " + str(sc), 100, 105, WH, BK)
-    draw_string("OK : rejouer", 100, 130, OR, BK)
-    sleep(0.5)
+    title(BEST)
     if not wait_start():
+      print("Record : " + str(BEST))
+      print("Tape main() pour rejouer")
+      print("sans perdre ton record.")
       return
+    while True:
+      old = BEST
+      sc = game(BEST)
+      BEST = max(BEST, sc)
+      fill_rect(60, 66, 200, 120, BK)
+      fill_rect(60, 66, 200, 2, OR)
+      fill_rect(60, 184, 200, 2, OR)
+      ctext("GAME OVER", 74, RD, BK)
+      ctext("Score : " + str(sc), 96, WH, BK)
+      if sc > old:
+        ctext("NOUVEAU RECORD !", 118, YL, BK)
+      else:
+        ctext("Record : " + str(BEST), 118, YL, BK)
+      ctext("OK : rejouer", 142, OR, BK)
+      ctext("Retour : menu", 162, GY, BK)
+      sleep(0.5)
+      if not wait_start():
+        break
 
 
 main()
