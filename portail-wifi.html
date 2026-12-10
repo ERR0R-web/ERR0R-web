@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Accès WiFi</title>
+  <style>
+    /* ===== Personnalisation : change ces variables pour adapter à ta marque ===== */
+    :root {
+      --couleur-principale: #2563eb;
+      --couleur-principale-foncee: #1d4ed8;
+      --fond: #f1f5f9;
+      --carte: #ffffff;
+      --texte: #0f172a;
+      --texte-doux: #64748b;
+      --bordure: #e2e8f0;
+      --rayon: 16px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fond: #0f172a;
+        --carte: #1e293b;
+        --texte: #f1f5f9;
+        --texte-doux: #94a3b8;
+        --bordure: #334155;
+      }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--fond);
+      color: var(--texte);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      line-height: 1.5;
+    }
+
+    .carte {
+      background: var(--carte);
+      border: 1px solid var(--bordure);
+      border-radius: var(--rayon);
+      max-width: 420px;
+      width: 100%;
+      padding: 40px 32px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
+      text-align: center;
+    }
+
+    /* Logo : remplace le bloc .logo par une <img src="ton-logo.png"> si tu en as un */
+    .logo {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 20px;
+      border-radius: 16px;
+      background: var(--couleur-principale);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    h1 {
+      font-size: 22px;
+      margin-bottom: 6px;
+    }
+
+    .sous-titre {
+      color: var(--texte-doux);
+      font-size: 14px;
+      margin-bottom: 28px;
+    }
+
+    .reseau {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--fond);
+      border: 1px solid var(--bordure);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 24px;
+      font-size: 14px;
+    }
+    .reseau strong { font-weight: 600; }
+
+    .conditions {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      text-align: left;
+      font-size: 13px;
+      color: var(--texte-doux);
+      margin-bottom: 24px;
+    }
+    .conditions input {
+      margin-top: 3px;
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      accent-color: var(--couleur-principale);
+      cursor: pointer;
+    }
+    .conditions a {
+      color: var(--couleur-principale);
+      text-decoration: none;
+    }
+    .conditions a:hover { text-decoration: underline; }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: var(--couleur-principale);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    button:hover:not(:disabled) { background: var(--couleur-principale-foncee); }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .pied {
+      margin-top: 20px;
+      font-size: 12px;
+      color: var(--texte-doux);
+    }
+
+    svg { vertical-align: middle; }
+  </style>
+</head>
+<body>
+  <main class="carte">
+    <!-- Logo : mets ici l'initiale de ton lieu, ou remplace par une image -->
+    <div class="logo">W</div>
+
+    <h1>Bienvenue</h1>
+    <p class="sous-titre">Connecte-toi pour accéder à Internet</p>
+
+    <div class="reseau">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+        <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+        <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+        <line x1="12" y1="20" x2="12.01" y2="20"></line>
+      </svg>
+      <span>Réseau&nbsp;: <strong>Mon-WiFi</strong></span>
+    </div>
+
+    <!--
+      Pour un vrai portail captif, remplace l'action du formulaire par l'endpoint de ton routeur.
+      Exemple pfSense :  action="$PORTAL_ACTION$" method="post" + champs cachés auth_user/auth_pass/redirurl/zone
+      Exemple UniFi   :  POST vers /guest/s/default/login avec les paramètres id, ap, t, url, ssid
+      Ici le formulaire est neutre : il affiche juste un message de confirmation.
+    -->
+    <form id="portail" onsubmit="return connecter(event)">
+      <label class="conditions">
+        <input type="checkbox" id="accord" onchange="document.getElementById('btn').disabled = !this.checked">
+        <span>J'accepte les <a href="#" onclick="return false;">conditions d'utilisation</a> du réseau et je m'engage à en faire un usage conforme.</span>
+      </label>
+
+      <button type="submit" id="btn" disabled>Se connecter</button>
+    </form>
+
+    <p class="pied">Accès offert par <strong>Mon Lieu</strong></p>
+  </main>
+
+  <script>
+    function connecter(e) {
+      e.preventDefault();
+      // Remplace cette partie par la vraie soumission vers ta passerelle réseau.
+      const btn = document.getElementById('btn');
+      btn.textContent = 'Connexion…';
+      btn.disabled = true;
+      setTimeout(function () {
+        document.querySelector('.carte').innerHTML =
+          '<div class="logo" style="background:#16a34a">✓</div>' +
+          '<h1>Connecté</h1>' +
+          '<p class="sous-titre">Tu as maintenant accès à Internet. Bonne navigation&nbsp;!</p>';
+      }, 800);
+      return false;
+    }
+  </script>
+</body>
+</html>
