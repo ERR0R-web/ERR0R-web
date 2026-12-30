@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d0f12">
+  <title>Camo Tracker – Cold War</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Camo Tracker <span>Cold War</span></h1>
+    <nav id="modes"></nav>
+  </header>
+  <main id="app"></main>
+  <footer>
+    <button id="export">Sauvegarder</button>
+    <button id="import">Restaurer</button>
+    <input type="file" id="file" accept="application/json" hidden>
+    <p>Projet de fan, non affilié à Activision.</p>
+  </footer>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
