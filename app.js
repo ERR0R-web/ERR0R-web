@@ -1,6 +1,8 @@
 const KEY = "camo-tracker-cw";
 const TOTAL = 35;
 
+const dlcNames = c => (DLC[c] ?? []).map(([w]) => w);
+
 // progress[mode][arme] = [nombre de camos débloqués (0-5) par catégorie]
 let state = load();
 let mode = "mp";
@@ -15,7 +17,17 @@ function clean(data) {
   }
   for (const c of Object.keys(CLASSES)) {
     const list = data?.custom?.[c];
-    if (Array.isArray(list)) s.custom[c] = list.filter(w => typeof w === "string");
+    if (!Array.isArray(list)) continue;
+    s.custom[c] = list.filter(w => {
+      if (typeof w !== "string") return false;
+      // Une arme ajoutée à la main qui est désormais incluse : on garde sa progression.
+      const known = builtIn().find(k => k.toLowerCase() === w.toLowerCase());
+      if (!known) return true;
+      for (const p of Object.values(s.progress)) {
+        if (known !== w && p[w]) { p[known] ??= p[w]; delete p[w]; }
+      }
+      return false;
+    });
   }
   return s;
 }
@@ -25,7 +37,9 @@ function load() {
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
 
-const weapons = c => [...CLASSES[c], ...(state.custom[c] ?? [])];
+function builtIn() { return Object.keys(CLASSES).flatMap(c => [...CLASSES[c], ...dlcNames(c)]); }
+const weapons = c => [...CLASSES[c], ...dlcNames(c), ...(state.custom[c] ?? [])];
+const season = (c, w) => DLC[c]?.find(([n]) => n === w)?.[1];
 const levels = w => state.progress[mode][w] ?? Array(7).fill(0);
 const count = w => levels(w).reduce((a, b) => a + b, 0);
 const goldIn = c => weapons(c).filter(w => count(w) === TOTAL).length;
@@ -69,7 +83,7 @@ function listView(info) {
       ...weapons(c).map(w => el("button", {
         className: count(w) === TOTAL ? "card gold" : "card",
         onclick: () => { current = { name: w, cls: c }; render(); scrollTo(0, 0); },
-      }, el("b", { textContent: w }), bar(count(w), TOTAL), el("small", { textContent: `${count(w)}/${TOTAL}` }))),
+      }, el("b", { textContent: w }), ...(season(c, w) ? [el("small", { textContent: `DLC · ${season(c, w)}` })] : []), bar(count(w), TOTAL), el("small", { textContent: `${count(w)}/${TOTAL}` }))),
       el("button", { className: "card add", textContent: "+ Ajouter une arme", onclick: () => addWeapon(c) }))));
 
   return [summary, ...sections];
@@ -92,20 +106,40 @@ function weaponView(info) {
   if (state.custom[cls]?.includes(name)) {
     head.querySelector(".actions").append(el("button", { textContent: "Supprimer l'arme", onclick: () => removeWeapon(cls, name) }));
   }
-  if (cls === "Lanceurs") {
-    head.append(el("p", { className: "warn", textContent: "Attention : certains défis des lanceurs diffèrent en jeu. Les paliers affichés sont les paliers génériques, non vérifiés pour cette classe." }));
-  }
+  const note = warning(cls);
+  if (note) head.append(el("p", { className: "warn", textContent: note }));
 
-  const cats = info.categories.map(([cat, challenge, camos, goals], i) => el("section", {},
-    el("h3", { textContent: `${cat} (${lv[i]}/5)` }),
-    el("div", { className: "camos" }, ...camos.map((camo, t) => el("button", {
-      className: t < lv[i] ? "camo done" : "camo",
-      ariaPressed: String(t < lv[i]),
-      // Les paliers se débloquent dans l'ordre : retoucher le dernier coché l'annule.
-      onclick: () => setLevels(name, lv.map((v, j) => j !== i ? v : (v === t + 1 ? t : t + 1))),
-    }, el("b", { textContent: camo }), el("small", { textContent: challenge.replace("{n}", goals[t]) }))))));
+  const cats = info.categories.map((category, i) => {
+    const [cat, , camos] = category;
+    return el("section", {},
+      el("h3", { textContent: `${cat} (${lv[i]}/5)` }),
+      el("div", { className: "camos" }, ...camos.map((camo, t) => el("button", {
+        className: t < lv[i] ? "camo done" : "camo",
+        ariaPressed: String(t < lv[i]),
+        // Les paliers se débloquent dans l'ordre : retoucher le dernier coché l'annule.
+        onclick: () => setLevels(name, lv.map((v, j) => j !== i ? v : (v === t + 1 ? t : t + 1))),
+      }, el("b", { textContent: camo }), el("small", { textContent: challengeText(category, cls, i, t) })))));
+  });
 
   return [head, ...cats];
+}
+
+function challengeText([, challenge, , goals], cls, i, t) {
+  if (mode === "zm") return challenge.replace("{n}", goals[t]);
+  if (!MP_CLASSES[cls]) return "Défi non vérifié";
+  const [text, final] = MP_CLASSES[cls][i];
+  if (text === challenge && final === goals[4]) return text.replace("{n}", goals[t]);
+  return t === 4 ? text.replace("{n}", final) : "Palier non vérifié";
+}
+
+function warning(cls) {
+  if (mode === "zm") {
+    return ["Lanceurs", "Mêlée", "Spéciales"].includes(cls)
+      ? "Attention : les paliers Zombies affichés sont les paliers génériques, non vérifiés pour cette classe." : "";
+  }
+  if (!MP_CLASSES[cls]) return "Les défis des armes spéciales n'ont pas été trouvés : seuls les noms des camos sont affichés.";
+  return MODES.mp.categories.some(([, ch, , goals], i) => MP_CLASSES[cls][i][0] !== ch || MP_CLASSES[cls][i][1] !== goals[4])
+    ? "Certains paliers intermédiaires de cette classe ne sont pas vérifiés." : "";
 }
 
 function setLevels(name, values) {

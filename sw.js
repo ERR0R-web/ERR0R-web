@@ -1,5 +1,5 @@
 // Réseau d'abord, cache en secours pour le mode hors ligne.
-const CACHE = "camo-cw-v1";
+const CACHE = "camo-cw-v2";
 const FILES = ["./", "index.html", "style.css", "data.js", "app.js", "manifest.webmanifest", "icon.svg"];
 
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))));

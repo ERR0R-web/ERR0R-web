@@ -12,9 +12,9 @@ Pour l'utiliser sur téléphone, hébergez le dépôt, par exemple avec GitHub P
 
 ## Données
 
-- Les défis et paliers sont dans `data.js` (source : PCGamesN, article de novembre 2020 ; ils ont pu changer depuis).
-- Seules les armes de base sont incluses ; les armes DLC s'ajoutent depuis l'application.
-- Les défis spécifiques aux lanceurs ne sont pas vérifiés.
+- Armes, défis et paliers sont dans `data.js` (sources : PCGamesN, Dexerto, Boss Lobbies, Games Atlas ; les jeux ont pu être mis à jour depuis).
+- Paliers multijoueur 1 à 4 : « non vérifié » quand le défi de la classe diffère du tableau générique.
+- Non vérifiés : défis des armes spéciales, variantes Zombies (lanceurs, mêlée, spéciales), règle du Diamant.
 
 La progression reste dans le navigateur : utilisez « Sauvegarder » pour la transférer.
 
