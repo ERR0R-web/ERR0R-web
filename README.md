@@ -19,3 +19,8 @@ Pour l'utiliser sur téléphone, hébergez le dépôt, par exemple avec GitHub P
 La progression reste dans le navigateur : utilisez « Sauvegarder » pour la transférer.
 
 Projet de fan, non affilié à Activision.
+
+## APK Android
+
+`android/build.sh` construit l'APK (variables requises décrites en tête du script).
+La clé de signature n'est pas dans le dépôt.

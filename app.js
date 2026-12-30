@@ -171,6 +171,8 @@ function removeWeapon(cls, name) {
 }
 
 document.getElementById("export").onclick = () => {
+  // Dans l'APK, le téléchargement passe par Android.
+  if (window.AndroidApp) return window.AndroidApp.save(JSON.stringify(state));
   const url = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: "application/json" }));
   el("a", { href: url, download: "camo-tracker-sauvegarde.json" }).click();
   URL.revokeObjectURL(url);
